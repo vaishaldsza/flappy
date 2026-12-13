@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flappy Bird</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="page">
+    <div id="game-container" class="game-container">
+      <canvas id="game-canvas" aria-label="Flappy Bird game canvas"></canvas>
+
+      <!-- Top-right utility buttons -->
+      <div class="top-controls">
+        <button
+          id="pause-btn"
+          class="icon-btn hidden"
+          type="button"
+          aria-label="Pause game"
+          title="Pause (P / Esc)"
+        >
+          <span aria-hidden="true">⏸</span>
+        </button>
+        <button
+          id="mute-btn"
+          class="icon-btn"
+          type="button"
+          aria-label="Mute sound"
+          aria-pressed="false"
+          title="Toggle sound (M)"
+        >
+          <span id="mute-icon" aria-hidden="true">🔊</span>
+        </button>
+      </div>
+
+      <!-- In-game HUD -->
+      <div id="hud" class="hud hidden">
+        <div class="hud-top">
+          <div class="hud-meta">
+            <span id="hud-mode-name" class="hud-pill mode-pill">Classic</span>
+            <span id="hud-best" class="hud-pill">Best: 0</span>
+          </div>
+          <div id="hud-mode-info" class="hud-mode-info hidden"></div>
+        </div>
+        <div id="powerup-hud" class="powerup-hud"></div>
+      </div>
+
+      <!-- Transient Center Banner (Waves / Mission Complete) -->
+      <div id="center-banner" class="center-banner hidden" aria-live="polite"></div>
+
+      <!-- Start / Mode Select Overlay -->
+      <div id="start-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+        <div class="start-panel">
+          <h1 id="start-title" class="game-title">FLAPPY BIRD</h1>
+          <p class="subtitle">Choose a mode to play</p>
+          <div id="mode-grid" class="mode-grid" role="listbox" aria-label="Game Modes"></div>
+          <div id="challenge-bar" class="challenge-bar hidden">
+            <span id="challenge-label" class="challenge-label"></span>
+            <div class="challenge-nav">
+              <button id="prev-challenge-btn" class="mini-btn" type="button" aria-label="Previous mission">◀</button>
+              <button id="next-challenge-btn" class="mini-btn" type="button" aria-label="Next mission">▶</button>
+            </div>
+          </div>
+          <button id="start-btn" class="primary-btn" type="button">Play</button>
+          <p class="hint">Space / Enter / Click to start • Arrows to switch mode</p>
+        </div>
+      </div>
+
+      <!-- Ready Prompt (Tap to start) -->
+      <div id="ready-overlay" class="ready-overlay hidden">
+        <div class="ready-pill">Tap or Press Space to Flap</div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="card">
+          <h2 id="pause-title" class="card-title">Paused</h2>
+          <div class="btn-stack">
+            <button id="resume-btn" class="primary-btn" type="button">Resume</button>
+            <button id="pause-restart-btn" class="secondary-btn" type="button">Restart</button>
+            <button id="pause-modes-btn" class="secondary-btn" type="button">Modes</button>
+          </div>
+          <p class="hint">Press P or Esc to resume</p>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="game-over-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+        <div class="card">
+          <h2 id="game-over-title" class="card-title">Game Over</h2>
+          <p id="game-over-sub" class="card-sub hidden"></p>
+          <div class="score-board">
+            <div class="score-row">
+              <span class="score-label">Score</span>
+              <span id="final-score" class="score-value">0</span>
+            </div>
+            <div class="score-row">
+              <span class="score-label">
+                Best
+                <span id="new-best-badge" class="badge hidden">NEW</span>
+              </span>
+              <span id="best-score" class="score-value">0</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="restart-btn" class="primary-btn" type="button">Restart</button>
+            <button id="modes-btn" class="secondary-btn" type="button">Modes</button>
+          </div>
+          <p class="hint">Space / Enter to restart • M to mute</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
