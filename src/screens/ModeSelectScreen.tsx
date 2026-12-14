@@ -1,6 +1,12 @@
 import React, { useEffect, useRef } from "react";
 import { TopBar } from "../components/TopBar";
-import { CHALLENGES, GameModeId, MODES } from "../game/config";
+import {
+  CHALLENGES,
+  CLASSIC_DIFFICULTIES,
+  ClassicDifficulty,
+  GameModeId,
+  MODES,
+} from "../game/config";
 import { useGameStore } from "../state/GameStore";
 import { animateCardsStagger, animateScreenEnter } from "../utils/animations";
 
@@ -10,7 +16,7 @@ interface ModeSelectScreenProps {
 }
 
 export const ModeSelectScreen: React.FC<ModeSelectScreenProps> = ({ onBack, onNext }) => {
-  const { state, setMode, setChallengeIndex } = useGameStore();
+  const { state, setMode, setClassicDifficulty, setChallengeIndex } = useGameStore();
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -53,6 +59,33 @@ export const ModeSelectScreen: React.FC<ModeSelectScreenProps> = ({ onBack, onNe
             );
           })}
         </div>
+
+        {state.selectedMode === "classic" && (
+          <div className="difficulty-bar" role="radiogroup" aria-label="Classic difficulty">
+            <span className="difficulty-bar-label">Classic Difficulty</span>
+            <div className="difficulty-options">
+              {(["easy", "intermediate", "hard"] as ClassicDifficulty[]).map((diffId) => {
+                const diff = CLASSIC_DIFFICULTIES[diffId];
+                const active = state.classicDifficulty === diffId;
+                return (
+                  <button
+                    key={diff.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`difficulty-btn difficulty-${diff.id}${active ? " selected" : ""}`}
+                    onClick={() => setClassicDifficulty(diff.id)}
+                  >
+                    <span className="difficulty-btn-title">
+                      <span aria-hidden="true">{diff.icon}</span> {diff.label}
+                    </span>
+                    <span className="difficulty-btn-desc">{diff.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {state.selectedMode === "challenge" && (
           <div className="challenge-bar">

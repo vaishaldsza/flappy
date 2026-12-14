@@ -12,7 +12,32 @@ import { MigrationChoice } from "../components/MigrationModal";
 import { DAILY_MISSIONS, DailyMissionType } from "../data/missions";
 import { getPokemonById } from "../data/pokemon";
 import { getWorldById, WORLDS } from "../data/worlds";
-import { GameModeId } from "../game/config";
+import { BoosterId } from "../data/boosters";
+import { EquipSlot, ExtendedMissionObjective } from "../data/economy";
+import { PokeBallId } from "../data/pokeBalls";
+import { ClassicDifficulty, GameModeId } from "../game/config";
+import { LanguageCode } from "../i18n/translations";
+import { calculateRewards } from "../services/RewardService";
+import {
+  applyActivateBooster,
+  applyBuyBooster,
+  applyBuyPokeBall,
+  applyCaptureAttempt,
+  applyPerformSummon,
+  applyStartNextEncounter,
+} from "./gachaReducer";
+import {
+  applyBuyAccessory,
+  applyClaimDailyLogin,
+  applyClaimExtendedMission,
+  applyClaimMonthlyLogin,
+  applyClaimPassReward,
+  applyEquipAccessory,
+  applyRecordExtendedMission,
+  applyTestCoinPurchase,
+  applyUnequipAccessory,
+  appendWalletTransaction,
+} from "./economyReducer";
 import {
   computeStreak,
   getLocalDateKey,
@@ -34,10 +59,15 @@ import {
 } from "./mergeSaveData";
 import {
   DailyMissionsState,
+  DEFAULT_DISPLAY_SETTINGS,
   defaultStorageAdapter,
+  DisplaySettings,
   PlayerSaveData,
   PokemonMissionStats,
+  StarterPokemonId,
   StorageAdapter,
+  TrainerAvatar,
+  validateTrainerName,
 } from "./StorageAdapter";
 import { SupabaseStorageAdapter, SyncStatus } from "./SupabaseStorageAdapter";
 
@@ -58,9 +88,20 @@ export interface RunRewardPayload {
   completedChallengeId?: string;
 }
 
+export interface CompleteIntroPayload {
+  name: string;
+  avatar: TrainerAvatar;
+  starterPokemonId: StarterPokemonId;
+  isReplay?: boolean;
+}
+
 export type StoreAction =
   | { type: "HYDRATE_DATA"; data: PlayerSaveData }
   | { type: "SET_PROFILE_NAME"; name: string }
+  | { type: "SET_TRAINER_AVATAR"; avatar: TrainerAvatar }
+  | { type: "COMPLETE_INTRO"; payload: CompleteIntroPayload }
+  | { type: "SET_STORY_PROGRESS"; step: number }
+  | { type: "SET_CLASSIC_DIFFICULTY"; difficulty: ClassicDifficulty }
   | { type: "SET_MODE"; mode: GameModeId }
   | { type: "SET_CHALLENGE_INDEX"; index: number }
   | { type: "SET_WORLD"; worldId: string }
@@ -81,6 +122,30 @@ export type StoreAction =
   | { type: "SET_MUTED"; muted: boolean }
   | { type: "SET_SFX_VOLUME"; volume: number }
   | { type: "SET_SCREEN_SHAKE"; screenShake: boolean }
+  | { type: "SET_LANGUAGE"; language: LanguageCode }
+  | { type: "SET_DISPLAY_SETTINGS"; display: Partial<DisplaySettings> }
+  | { type: "RESET_DISPLAY_SETTINGS" }
+  | { type: "CLAIM_DAILY_LOGIN"; dateKey: string }
+  | { type: "CLAIM_MONTHLY_LOGIN"; dateKey: string; dayNumber: number }
+  | { type: "BUY_ACCESSORY"; accessoryId: string }
+  | { type: "EQUIP_ACCESSORY"; accessoryId: string }
+  | { type: "UNEQUIP_ACCESSORY"; slot: EquipSlot }
+  | {
+      type: "RECORD_EXTENDED_MISSION";
+      objective: ExtendedMissionObjective;
+      amount: number;
+      isAbsolute?: boolean;
+    }
+  | { type: "CLAIM_EXTENDED_MISSION"; missionId: string }
+  | { type: "CLAIM_PASS_REWARD"; level: number; track: "free" | "premium" }
+  | { type: "UNLOCK_PREMIUM_PASS" }
+  | { type: "GRANT_TEST_COIN_PACKAGE"; orderId: string; packageId: string }
+  | { type: "BUY_BOOSTER"; boosterId: BoosterId }
+  | { type: "ACTIVATE_BOOSTER"; boosterId: BoosterId }
+  | { type: "BUY_POKE_BALL"; ballId: PokeBallId; qty?: number }
+  | { type: "PERFORM_SUMMON"; bannerId: string; count: 1 | 10; txPrefix?: string }
+  | { type: "ATTEMPT_CAPTURE"; ballId: PokeBallId; txId: string }
+  | { type: "NEXT_ENCOUNTER" }
   | { type: "RESET_PROGRESS"; defaults: PlayerSaveData };
 
 export function canEvolvePokemon(state: PlayerSaveData, pokemonId: string): boolean {
@@ -138,6 +203,67 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
         ...state,
         profile: { ...state.profile, name: action.name },
       };
+
+    case "SET_TRAINER_AVATAR":
+      return {
+        ...state,
+        profile: { ...state.profile, avatar: action.avatar },
+        trainerIntro: { ...state.trainerIntro, avatar: action.avatar },
+      };
+
+    case "COMPLETE_INTRO": {
+      const { name, avatar, starterPokemonId, isReplay = false } = action.payload;
+      const check = validateTrainerName(name);
+      const finalName = check.valid ? check.trimmed : state.profile.name || "Trainer";
+      const createdAt = state.trainerIntro.createdAt ?? new Date().toISOString();
+      const nextReplayCount = isReplay
+        ? state.trainerIntro.introReplayCount + 1
+        : state.trainerIntro.introReplayCount;
+      const nextStoryProgress = Math.max(state.trainerIntro.storyProgress, 1);
+
+      const nextOwnedPokemonIds =
+        !isReplay && state.ownedPokemonIds.length <= 1
+          ? [starterPokemonId]
+          : state.ownedPokemonIds;
+      const nextSelectedPokemonId =
+        !isReplay && state.ownedPokemonIds.length <= 1
+          ? starterPokemonId
+          : state.selectedPokemonId;
+
+      return {
+        ...state,
+        ownedPokemonIds: nextOwnedPokemonIds,
+        selectedPokemonId: nextSelectedPokemonId,
+        profile: {
+          ...state.profile,
+          name: finalName,
+          avatar,
+          starterPokemonId,
+          introCompleted: true,
+          introReplayCount: nextReplayCount,
+          createdAt,
+          storyProgress: nextStoryProgress,
+        },
+        trainerIntro: {
+          avatar,
+          starterPokemonId,
+          introCompleted: true,
+          introReplayCount: nextReplayCount,
+          createdAt,
+          storyProgress: nextStoryProgress,
+        },
+      };
+    }
+
+    case "SET_STORY_PROGRESS":
+      return {
+        ...state,
+        profile: { ...state.profile, storyProgress: Math.max(0, action.step) },
+        trainerIntro: { ...state.trainerIntro, storyProgress: Math.max(0, action.step) },
+      };
+
+    case "SET_CLASSIC_DIFFICULTY":
+      return { ...state, classicDifficulty: action.difficulty };
 
     case "SET_MODE":
       return { ...state, selectedMode: action.mode };
@@ -245,16 +371,59 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
           ? [...state.completedChallenges, completedChallengeId]
           : state.completedChallenges;
 
-      return {
+      const baseRunXp = Math.max(15, Math.min(120, Math.round(20 + score * 2)));
+      const computed = calculateRewards({
+        baseExp: baseRunXp,
+        baseCoins: Math.max(0, coinsEarned),
+        activeBoosters: state.gacha.activeBoosters,
+      });
+      const earnedCoins = computed.coins;
+      const nextCoins = state.coins + earnedCoins;
+      const runXp = computed.exp;
+
+      let nextState: StoreState = {
         ...state,
-        coins: state.coins + Math.max(0, coinsEarned),
+        coins: nextCoins,
         pokeBalls: state.pokeBalls + Math.max(0, ballsEarned),
         bestScores: nextBestScores,
         unlockedWorldIds: nextUnlockedWorlds,
         pokemonStats: { ...state.pokemonStats, [pokemonId]: nextPokeStats },
         completedChallenges: nextCompleted,
         appliedRunIds: [...state.appliedRunIds.slice(-19), runId],
+        economy: {
+          ...state.economy,
+          pass: {
+            ...state.economy.pass,
+            xp: state.economy.pass.xp + runXp,
+          },
+          transactions:
+            earnedCoins > 0
+              ? appendWalletTransaction(
+                  state,
+                  earnedCoins,
+                  `Run reward (${mode}, score ${score})`,
+                  nextCoins
+                )
+              : state.economy.transactions,
+        },
       };
+
+      nextState = applyRecordExtendedMission(nextState, "games_played", 1);
+      nextState = applyRecordExtendedMission(nextState, "score_total", score);
+      nextState = applyRecordExtendedMission(nextState, "score_single", score, true);
+      if (earnedCoins > 0) {
+        nextState = applyRecordExtendedMission(nextState, "coins_collected", earnedCoins);
+      }
+      if (ballsEarned > 0) {
+        nextState = applyRecordExtendedMission(nextState, "balls_collected", ballsEarned);
+      }
+      if (bossesDefeated > 0) {
+        nextState = applyRecordExtendedMission(nextState, "bosses_defeated", bossesDefeated);
+      }
+      if (mode === "hardcore") {
+        nextState = applyRecordExtendedMission(nextState, "hardcore_runs", 1);
+      }
+      return nextState;
     }
 
     case "REFRESH_DAILY_MISSIONS": {
@@ -299,16 +468,26 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
       const mult = getStreakBonusMultiplier(dm.streak);
       const bonusCoins = Math.round((def.reward.coins ?? 0) * mult);
       const bonusBalls = def.reward.balls ?? 0;
+      const nextCoins = state.coins + bonusCoins;
 
-      return {
+      const claimedState: StoreState = {
         ...state,
-        coins: state.coins + bonusCoins,
+        coins: nextCoins,
         pokeBalls: state.pokeBalls + bonusBalls,
         dailyMissions: {
           ...dm,
           claimedIds: [...dm.claimedIds, action.missionId],
         },
+        economy: {
+          ...state.economy,
+          pass: { ...state.economy.pass, xp: state.economy.pass.xp + 75 },
+          transactions:
+            bonusCoins > 0
+              ? appendWalletTransaction(state, bonusCoins, `Daily Mission: ${def.text}`, nextCoins)
+              : state.economy.transactions,
+        },
       };
+      return applyRecordExtendedMission(claimedState, "daily_claimed", 1);
     }
 
     case "SET_MUTED":
@@ -325,6 +504,81 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
         ...state,
         settings: { ...state.settings, screenShake: action.screenShake },
       };
+
+    case "SET_LANGUAGE":
+      return {
+        ...state,
+        settings: { ...state.settings, language: action.language },
+      };
+
+    case "SET_DISPLAY_SETTINGS": {
+      const next = { ...state.settings.display, ...action.display };
+      next.uiScale = Math.max(0.75, Math.min(1.5, Math.round(next.uiScale * 100) / 100));
+      return {
+        ...state,
+        settings: { ...state.settings, display: next },
+      };
+    }
+
+    case "RESET_DISPLAY_SETTINGS":
+      return {
+        ...state,
+        settings: { ...state.settings, display: { ...DEFAULT_DISPLAY_SETTINGS } },
+      };
+
+    case "CLAIM_DAILY_LOGIN":
+      return applyClaimDailyLogin(state, action.dateKey);
+
+    case "CLAIM_MONTHLY_LOGIN":
+      return applyClaimMonthlyLogin(state, action.dateKey, action.dayNumber);
+
+    case "BUY_ACCESSORY":
+      return applyBuyAccessory(state, action.accessoryId);
+
+    case "EQUIP_ACCESSORY":
+      return applyEquipAccessory(state, action.accessoryId);
+
+    case "UNEQUIP_ACCESSORY":
+      return applyUnequipAccessory(state, action.slot);
+
+    case "RECORD_EXTENDED_MISSION":
+      return applyRecordExtendedMission(state, action.objective, action.amount, action.isAbsolute);
+
+    case "CLAIM_EXTENDED_MISSION":
+      return applyClaimExtendedMission(state, action.missionId);
+
+    case "CLAIM_PASS_REWARD":
+      return applyClaimPassReward(state, action.level, action.track);
+
+    case "UNLOCK_PREMIUM_PASS":
+      return {
+        ...state,
+        economy: {
+          ...state.economy,
+          pass: { ...state.economy.pass, isPremium: true },
+        },
+      };
+
+    case "GRANT_TEST_COIN_PACKAGE":
+      return applyTestCoinPurchase(state, action.orderId, action.packageId);
+
+    case "BUY_BOOSTER":
+      return applyBuyBooster(state, action.boosterId);
+
+    case "ACTIVATE_BOOSTER":
+      return applyActivateBooster(state, action.boosterId);
+
+    case "BUY_POKE_BALL":
+      return applyBuyPokeBall(state, action.ballId, action.qty ?? 1);
+
+    case "PERFORM_SUMMON":
+      return applyPerformSummon(state, action.bannerId, action.count, action.txPrefix);
+
+    case "ATTEMPT_CAPTURE":
+      return applyCaptureAttempt(state, action.ballId, action.txId);
+
+    case "NEXT_ENCOUNTER":
+      return applyStartNextEncounter(state);
 
     case "RESET_PROGRESS":
       return createInitialStoreState(action.defaults);
@@ -348,6 +602,10 @@ export interface GameStoreContextValue {
   pendingMigration: PendingMigration | null;
   resolveMigration: (choice: MigrationChoice) => Promise<void>;
   setProfileName: (name: string) => void;
+  setTrainerAvatar: (avatar: TrainerAvatar) => void;
+  completeIntro: (payload: CompleteIntroPayload) => void;
+  setStoryProgress: (step: number) => void;
+  setClassicDifficulty: (difficulty: ClassicDifficulty) => void;
   setMode: (mode: GameModeId) => void;
   setChallengeIndex: (index: number) => void;
   setWorld: (worldId: string) => void;
@@ -366,6 +624,24 @@ export interface GameStoreContextValue {
   setMuted: (muted: boolean) => void;
   setSfxVolume: (volume: number) => void;
   setScreenShake: (enabled: boolean) => void;
+  setLanguage: (language: LanguageCode) => void;
+  setDisplaySettings: (display: Partial<DisplaySettings>) => void;
+  resetDisplaySettings: () => void;
+  claimDailyLogin: (dateKey?: string) => void;
+  claimMonthlyLogin: (dayNumber: number, dateKey?: string) => void;
+  buyAccessory: (accessoryId: string) => void;
+  equipAccessory: (accessoryId: string) => void;
+  unequipAccessory: (slot: EquipSlot) => void;
+  claimExtendedMission: (missionId: string) => void;
+  claimPassReward: (level: number, track: "free" | "premium") => void;
+  unlockPremiumPass: () => void;
+  grantTestCoinPackage: (orderId: string, packageId: string) => void;
+  buyBooster: (boosterId: BoosterId) => void;
+  activateBooster: (boosterId: BoosterId) => void;
+  buyPokeBall: (ballId: PokeBallId, qty?: number) => void;
+  performSummon: (bannerId: string, count: 1 | 10) => void;
+  attemptCapture: (ballId: PokeBallId) => void;
+  nextEncounter: () => void;
   resetProgress: () => void;
   handleSignedOut: () => void;
 }
@@ -454,6 +730,8 @@ export function GameStoreProvider({
     const toSave: PlayerSaveData = {
       saveVersion: state.saveVersion,
       profile: state.profile,
+      trainerIntro: state.trainerIntro,
+      classicDifficulty: state.classicDifficulty,
       coins: state.coins,
       pokeBalls: state.pokeBalls,
       ownedPokemonIds: state.ownedPokemonIds,
@@ -466,6 +744,8 @@ export function GameStoreProvider({
       completedChallenges: state.completedChallenges,
       pokemonStats: state.pokemonStats,
       dailyMissions: state.dailyMissions,
+      economy: state.economy,
+      gacha: state.gacha,
       settings: state.settings,
     };
     activeAdapterRef.current.save(toSave);
@@ -518,6 +798,29 @@ export function GameStoreProvider({
     dispatch({ type: "SET_PROFILE_NAME", name });
     setAuthUser((prev) => (prev ? { ...prev, displayName: name } : prev));
   }, []);
+
+  const setTrainerAvatar = useCallback(
+    (avatar: TrainerAvatar) => dispatch({ type: "SET_TRAINER_AVATAR", avatar }),
+    []
+  );
+
+  const completeIntro = useCallback((payload: CompleteIntroPayload) => {
+    dispatch({ type: "COMPLETE_INTRO", payload });
+    const check = validateTrainerName(payload.name);
+    if (check.valid) {
+      setAuthUser((prev) => (prev ? { ...prev, displayName: check.trimmed } : prev));
+    }
+  }, []);
+
+  const setStoryProgress = useCallback(
+    (step: number) => dispatch({ type: "SET_STORY_PROGRESS", step }),
+    []
+  );
+
+  const setClassicDifficulty = useCallback(
+    (difficulty: ClassicDifficulty) => dispatch({ type: "SET_CLASSIC_DIFFICULTY", difficulty }),
+    []
+  );
 
   const setMode = useCallback((mode: GameModeId) => dispatch({ type: "SET_MODE", mode }), []);
   const setChallengeIndex = useCallback(
@@ -601,6 +904,86 @@ export function GameStoreProvider({
     (screenShake: boolean) => dispatch({ type: "SET_SCREEN_SHAKE", screenShake }),
     []
   );
+  const setLanguage = useCallback(
+    (language: LanguageCode) => dispatch({ type: "SET_LANGUAGE", language }),
+    []
+  );
+  const setDisplaySettings = useCallback(
+    (display: Partial<DisplaySettings>) => dispatch({ type: "SET_DISPLAY_SETTINGS", display }),
+    []
+  );
+  const resetDisplaySettings = useCallback(
+    () => dispatch({ type: "RESET_DISPLAY_SETTINGS" }),
+    []
+  );
+  const claimDailyLogin = useCallback(
+    (dateKey = getLocalDateKey()) => dispatch({ type: "CLAIM_DAILY_LOGIN", dateKey }),
+    []
+  );
+  const claimMonthlyLogin = useCallback(
+    (dayNumber: number, dateKey = getLocalDateKey()) =>
+      dispatch({ type: "CLAIM_MONTHLY_LOGIN", dateKey, dayNumber }),
+    []
+  );
+  const buyAccessory = useCallback(
+    (accessoryId: string) => dispatch({ type: "BUY_ACCESSORY", accessoryId }),
+    []
+  );
+  const equipAccessory = useCallback(
+    (accessoryId: string) => dispatch({ type: "EQUIP_ACCESSORY", accessoryId }),
+    []
+  );
+  const unequipAccessory = useCallback(
+    (slot: EquipSlot) => dispatch({ type: "UNEQUIP_ACCESSORY", slot }),
+    []
+  );
+  const claimExtendedMission = useCallback(
+    (missionId: string) => dispatch({ type: "CLAIM_EXTENDED_MISSION", missionId }),
+    []
+  );
+  const claimPassReward = useCallback(
+    (level: number, track: "free" | "premium") =>
+      dispatch({ type: "CLAIM_PASS_REWARD", level, track }),
+    []
+  );
+  const unlockPremiumPass = useCallback(() => dispatch({ type: "UNLOCK_PREMIUM_PASS" }), []);
+  const grantTestCoinPackage = useCallback(
+    (orderId: string, packageId: string) =>
+      dispatch({ type: "GRANT_TEST_COIN_PACKAGE", orderId, packageId }),
+    []
+  );
+  const buyBooster = useCallback(
+    (boosterId: BoosterId) => dispatch({ type: "BUY_BOOSTER", boosterId }),
+    []
+  );
+  const activateBooster = useCallback(
+    (boosterId: BoosterId) => dispatch({ type: "ACTIVATE_BOOSTER", boosterId }),
+    []
+  );
+  const buyPokeBall = useCallback(
+    (ballId: PokeBallId, qty = 1) => dispatch({ type: "BUY_POKE_BALL", ballId, qty }),
+    []
+  );
+  const performSummon = useCallback(
+    (bannerId: string, count: 1 | 10) =>
+      dispatch({
+        type: "PERFORM_SUMMON",
+        bannerId,
+        count,
+        txPrefix: `sum_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      }),
+    []
+  );
+  const attemptCapture = useCallback(
+    (ballId: PokeBallId) =>
+      dispatch({
+        type: "ATTEMPT_CAPTURE",
+        ballId,
+        txId: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      }),
+    []
+  );
+  const nextEncounter = useCallback(() => dispatch({ type: "NEXT_ENCOUNTER" }), []);
   const resetProgress = useCallback(() => {
     const defaults = activeAdapterRef.current.reset();
     dispatch({ type: "RESET_PROGRESS", defaults });
@@ -616,6 +999,10 @@ export function GameStoreProvider({
         pendingMigration,
         resolveMigration,
         setProfileName,
+        setTrainerAvatar,
+        completeIntro,
+        setStoryProgress,
+        setClassicDifficulty,
         setMode,
         setChallengeIndex,
         setWorld,
@@ -629,6 +1016,24 @@ export function GameStoreProvider({
         setMuted,
         setSfxVolume,
         setScreenShake,
+        setLanguage,
+        setDisplaySettings,
+        resetDisplaySettings,
+        claimDailyLogin,
+        claimMonthlyLogin,
+        buyAccessory,
+        equipAccessory,
+        unequipAccessory,
+        claimExtendedMission,
+        claimPassReward,
+        unlockPremiumPass,
+        grantTestCoinPackage,
+        buyBooster,
+        activateBooster,
+        buyPokeBall,
+        performSummon,
+        attemptCapture,
+        nextEncounter,
         resetProgress,
         handleSignedOut,
       }}

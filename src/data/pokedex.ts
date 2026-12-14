@@ -3,7 +3,7 @@ import {
   PokedexEntry,
   PokemonElementType,
 } from "./pokemonCategories";
-import { RarityId } from "./rarity";
+import { RARITIES, RarityId } from "./rarity";
 import { RegionId } from "./regions";
 
 interface RawPokedexTuple {
@@ -52,16 +52,16 @@ function makeEntry(x: RawPokedexTuple): PokedexEntry {
     evolutionChain: x.evo,
     description: x.desc,
     artworkUrl: artworkUrl(x.n),
-    playableId: x.play,
-    unlockCondition: x.unlock ?? (x.play ? "Unlock in Poké Shop" : "Pokédex Entry (Cataloged)"),
+    playableId: x.play ?? x.id,
+    unlockCondition: x.unlock ?? `Shop: ${RARITIES[rar].unlockCost} Coins`,
   };
 }
 
 const RAW_ENTRIES: RawPokedexTuple[] = [
   // ================= KANTO (Gen 1) =================
   { n: 6, id: "charizard", name: "Charizard", r: "kanto", g: 1, t1: "fire", t2: "flying", rar: "epic", evo: ["Charmander", "Charmeleon", "Charizard"], desc: "Spits fire hot enough to melt boulders and flies at extreme altitudes.", play: "charizard", unlock: "Shop: 1500 Coins" },
-  { n: 12, id: "butterfree", name: "Butterfree", r: "kanto", g: 1, t1: "bug", t2: "flying", evo: ["Caterpie", "Metapod", "Butterfree"], desc: "Its wings are covered in toxic dust that repels water in flight." },
-  { n: 16, id: "pidgey", name: "Pidgey", r: "kanto", g: 1, t1: "normal", t2: "flying", evo: ["Pidgey", "Pidgeotto", "Pidgeot"], desc: "A docile bird Pokémon with an unerring sense of direction." },
+  { n: 12, id: "butterfree", name: "Butterfree", r: "kanto", g: 1, t1: "bug", t2: "flying", evo: ["Caterpie", "Metapod", "Butterfree"], desc: "Its wings are covered in toxic dust that repels water in flight.", play: "butterfree", unlock: "Shop: 250 Coins" },
+  { n: 16, id: "pidgey", name: "Pidgey", r: "kanto", g: 1, t1: "normal", t2: "flying", evo: ["Pidgey", "Pidgeotto", "Pidgeot"], desc: "A docile bird Pokémon with an unerring sense of direction.", play: "pidgey", unlock: "Starter or Shop" },
   { n: 17, id: "pidgeotto", name: "Pidgeotto", r: "kanto", g: 1, t1: "normal", t2: "flying", evo: ["Pidgey", "Pidgeotto", "Pidgeot"], desc: "Patrols a wide territory from high in the sky." },
   { n: 18, id: "pidgeot", name: "Pidgeot", r: "kanto", g: 1, t1: "normal", t2: "flying", rar: "rare", evo: ["Pidgey", "Pidgeotto", "Pidgeot"], desc: "Flaps its glossy wings at Mach 2 to whip up blinding gusts.", play: "pidgeot", unlock: "Shop: 500 Coins" },
   { n: 21, id: "spearow", name: "Spearow", r: "kanto", g: 1, t1: "normal", t2: "flying", evo: ["Spearow", "Fearow"], desc: "Flaps its short wings furiously to dart through tall grass." },
@@ -76,9 +76,9 @@ const RAW_ENTRIES: RawPokedexTuple[] = [
   { n: 123, id: "scyther", name: "Scyther", r: "kanto", g: 1, t1: "bug", t2: "flying", rar: "rare", evo: ["Scyther", "Scizor / Kleavor"], desc: "Moves so fast its twin scythes blur like streaks of light." },
   { n: 130, id: "gyarados", name: "Gyarados", r: "kanto", g: 1, t1: "water", t2: "flying", rar: "epic", evo: ["Magikarp", "Gyarados"], desc: "Once enraged, this ferocious sea dragon rampages through storms." },
   { n: 142, id: "aerodactyl", name: "Aerodactyl", r: "kanto", g: 1, t1: "rock", t2: "flying", rar: "epic", evo: ["Aerodactyl"], desc: "An ancient predator restored from amber that ruled prehistoric skies." },
-  { n: 144, id: "articuno", name: "Articuno", r: "kanto", g: 1, t1: "ice", t2: "flying", leg: true, evo: ["Articuno"], desc: "A legendary bird Pokémon that chills moisture in the air to make snow." },
-  { n: 145, id: "zapdos", name: "Zapdos", r: "kanto", g: 1, t1: "electric", t2: "flying", leg: true, evo: ["Zapdos"], desc: "A legendary bird Pokémon said to appear from dark thunderclouds." },
-  { n: 146, id: "moltres", name: "Moltres", r: "kanto", g: 1, t1: "fire", t2: "flying", leg: true, evo: ["Moltres"], desc: "Scatters glowing embers with every beat of its flaming wings." },
+  { n: 144, id: "articuno", name: "Articuno", r: "kanto", g: 1, t1: "ice", t2: "flying", leg: true, evo: ["Articuno"], desc: "A legendary bird Pokémon that chills moisture in the air to make snow.", play: "articuno", unlock: "Shop: 3500 Coins" },
+  { n: 145, id: "zapdos", name: "Zapdos", r: "kanto", g: 1, t1: "electric", t2: "flying", leg: true, evo: ["Zapdos"], desc: "A legendary bird Pokémon said to appear from dark thunderclouds.", play: "zapdos", unlock: "Shop: 3500 Coins" },
+  { n: 146, id: "moltres", name: "Moltres", r: "kanto", g: 1, t1: "fire", t2: "flying", leg: true, evo: ["Moltres"], desc: "Scatters glowing embers with every beat of its flaming wings.", play: "moltres", unlock: "Shop: 3500 Coins" },
   { n: 149, id: "dragonite", name: "Dragonite", r: "kanto", g: 1, t1: "dragon", t2: "flying", rar: "rare", evo: ["Dratini", "Dragonair", "Dragonite"], desc: "Circles the globe in just 16 hours despite its bulky build.", play: "dragonite", unlock: "Shop: 500 Coins" },
   { n: 150, id: "mewtwo", name: "Mewtwo", r: "kanto", g: 1, t1: "psychic", fc: "levitator", leg: true, evo: ["Mewtwo"], desc: "Levitates effortlessly with immense psychic power." },
   { n: 151, id: "mew", name: "Mew", r: "kanto", g: 1, t1: "psychic", fc: "levitator", myth: true, evo: ["Mew"], desc: "A mythical Pokémon said to contain the genetic code of all Pokémon." },
@@ -101,8 +101,8 @@ const RAW_ENTRIES: RawPokedexTuple[] = [
   { n: 225, id: "delibird", name: "Delibird", r: "johto", g: 2, t1: "ice", t2: "flying", evo: ["Delibird"], desc: "Carries food in its hollow tail to share with lost travelers." },
   { n: 226, id: "mantine", name: "Mantine", r: "johto", g: 2, t1: "water", t2: "flying", rar: "rare", evo: ["Mantyke", "Mantine"], desc: "Leaps gracefully over ocean waves like a glider." },
   { n: 227, id: "skarmory", name: "Skarmory", r: "johto", g: 2, t1: "steel", t2: "flying", rar: "epic", evo: ["Skarmory"], desc: "Armored in hollow steel, it flies at speeds over 180 mph." },
-  { n: 249, id: "lugia", name: "Lugia", r: "johto", g: 2, t1: "psychic", t2: "flying", leg: true, evo: ["Lugia"], desc: "Guardian of the seas; a single flap of its wings can level cliffs." },
-  { n: 250, id: "ho-oh", name: "Ho-Oh", r: "johto", g: 2, t1: "fire", t2: "flying", leg: true, evo: ["Ho-Oh"], desc: "Flies continuously around the world leaving a rainbow trail." },
+  { n: 249, id: "lugia", name: "Lugia", r: "johto", g: 2, t1: "psychic", t2: "flying", leg: true, evo: ["Lugia"], desc: "Guardian of the seas; a single flap of its wings can level cliffs.", play: "lugia", unlock: "Shop: 3500 Coins" },
+  { n: 250, id: "ho-oh", name: "Ho-Oh", r: "johto", g: 2, t1: "fire", t2: "flying", leg: true, evo: ["Ho-Oh"], desc: "Flies continuously around the world leaving a rainbow trail.", play: "ho-oh", unlock: "Shop: 3500 Coins" },
 
   // ================= HOENN (Gen 3) =================
   { n: 267, id: "beautifly", name: "Beautifly", r: "hoenn", g: 3, t1: "bug", t2: "flying", evo: ["Wurmple", "Silcoon", "Beautifly"], desc: "Flutters over flowerbeds sipping sweet nectar." },
@@ -124,7 +124,7 @@ const RAW_ENTRIES: RawPokedexTuple[] = [
   // ================= SINNOH (Gen 4) =================
   { n: 396, id: "starly", name: "Starly", r: "sinnoh", g: 4, t1: "normal", t2: "flying", evo: ["Starly", "Staravia", "Staraptor"], desc: "Travels in large flocks that fill forests with chirping." },
   { n: 397, id: "staravia", name: "Staravia", r: "sinnoh", g: 4, t1: "normal", t2: "flying", evo: ["Starly", "Staravia", "Staraptor"], desc: "Recognizes its own weakness and flies in tight formation." },
-  { n: 398, id: "staraptor", name: "Staraptor", r: "sinnoh", g: 4, t1: "normal", t2: "flying", rar: "rare", evo: ["Starly", "Staravia", "Staraptor"], desc: "Its powerful wing muscles let it carry heavy prey effortlessly." },
+  { n: 398, id: "staraptor", name: "Staraptor", r: "sinnoh", g: 4, t1: "normal", t2: "flying", rar: "rare", evo: ["Starly", "Staravia", "Staraptor"], desc: "Its powerful wing muscles let it carry heavy prey effortlessly.", play: "staraptor", unlock: "Shop: 500 Coins" },
   { n: 414, id: "mothim", name: "Mothim", r: "sinnoh", g: 4, t1: "bug", t2: "flying", evo: ["Burmy", "Mothim"], desc: "Flits from flower to flower gathering nectar at night." },
   { n: 415, id: "combee", name: "Combee", r: "sinnoh", g: 4, t1: "bug", t2: "flying", evo: ["Combee", "Vespiquen"], desc: "Three honeybee heads work together to collect pollen." },
   { n: 416, id: "vespiquen", name: "Vespiquen", r: "sinnoh", g: 4, t1: "bug", t2: "flying", rar: "rare", evo: ["Combee", "Vespiquen"], desc: "Commands its colony with pheromones from midair." },
@@ -133,7 +133,7 @@ const RAW_ENTRIES: RawPokedexTuple[] = [
   { n: 430, id: "honchkrow", name: "Honchkrow", r: "sinnoh", g: 4, t1: "dark", t2: "flying", rar: "epic", evo: ["Murkrow", "Honchkrow"], desc: "Summons a flock of Murkrow with a single deep cry." },
   { n: 441, id: "chatot", name: "Chatot", r: "sinnoh", g: 4, t1: "normal", t2: "flying", evo: ["Chatot"], desc: "Mimics human speech and keeps tempo with its metronome tail." },
   { n: 458, id: "mantyke", name: "Mantyke", r: "sinnoh", g: 4, t1: "water", t2: "flying", evo: ["Mantyke", "Mantine"], desc: "Skims sunlit waves alongside schools of Remoraid." },
-  { n: 468, id: "togekiss", name: "Togekiss", r: "sinnoh", g: 4, t1: "fairy", t2: "flying", rar: "epic", evo: ["Togepi", "Togetic", "Togekiss"], desc: "Visits peaceful regions to share blessings from the sky." },
+  { n: 468, id: "togekiss", name: "Togekiss", r: "sinnoh", g: 4, t1: "fairy", t2: "flying", rar: "epic", evo: ["Togepi", "Togetic", "Togekiss"], desc: "Visits peaceful regions to share blessings from the sky.", play: "togekiss", unlock: "Shop: 1500 Coins" },
   { n: 469, id: "yanmega", name: "Yanmega", r: "sinnoh", g: 4, t1: "bug", t2: "flying", rar: "epic", evo: ["Yanma", "Yanmega"], desc: "Generates shockwaves just by flapping its massive wings." },
   { n: 472, id: "gliscor", name: "Gliscor", r: "sinnoh", g: 4, t1: "ground", t2: "flying", rar: "epic", evo: ["Gligar", "Gliscor"], desc: "Circles the world on faint breezes without a single wingbeat." },
 
@@ -150,11 +150,11 @@ const RAW_ENTRIES: RawPokedexTuple[] = [
   { n: 581, id: "swanna", name: "Swanna", r: "unova", g: 5, t1: "water", t2: "flying", rar: "rare", evo: ["Ducklett", "Swanna"], desc: "Takes flight at dawn in graceful formations." },
   { n: 587, id: "emolga", name: "Emolga", r: "unova", g: 5, t1: "electric", t2: "flying", rar: "rare", evo: ["Emolga"], desc: "Glides from tree to tree discharging electric sparks." },
   { n: 627, id: "rufflet", name: "Rufflet", r: "unova", g: 5, t1: "normal", t2: "flying", evo: ["Rufflet", "Braviary"], desc: "Fearlessly challenges strong opponents to grow." },
-  { n: 628, id: "braviary", name: "Braviary", r: "unova", g: 5, t1: "normal", t2: "flying", rar: "epic", evo: ["Rufflet", "Braviary"], desc: "Gallant soldier of the sky that never backs down." },
+  { n: 628, id: "braviary", name: "Braviary", r: "unova", g: 5, t1: "normal", t2: "flying", rar: "epic", evo: ["Rufflet", "Braviary"], desc: "Gallant soldier of the sky that never backs down.", play: "braviary", unlock: "Shop: 1500 Coins" },
   { n: 629, id: "vullaby", name: "Vullaby", r: "unova", g: 5, t1: "dark", t2: "flying", evo: ["Vullaby", "Mandibuzz"], desc: "Its tiny wings are still growing as it hops across crags." },
   { n: 630, id: "mandibuzz", name: "Mandibuzz", r: "unova", g: 5, t1: "dark", t2: "flying", rar: "rare", evo: ["Vullaby", "Mandibuzz"], desc: "Circles high in the sky watching for weakened prey." },
   { n: 635, id: "hydreigon", name: "Hydreigon", r: "unova", g: 5, t1: "dark", t2: "dragon", fc: "non-flying-flier", rar: "epic", evo: ["Deino", "Zweilous", "Hydreigon"], desc: "Patrols the skies on six wings, attacking anything that moves." },
-  { n: 637, id: "volcarona", name: "Volcarona", r: "unova", g: 5, t1: "bug", t2: "fire", fc: "non-flying-flier", rar: "epic", evo: ["Larvesta", "Volcarona"], desc: "Scatters burning scales from its six fiery wings like a sun." },
+  { n: 637, id: "volcarona", name: "Volcarona", r: "unova", g: 5, t1: "bug", t2: "fire", fc: "non-flying-flier", rar: "epic", evo: ["Larvesta", "Volcarona"], desc: "Scatters burning scales from its six fiery wings like a sun.", play: "volcarona", unlock: "Shop: 1500 Coins" },
   { n: 641, id: "tornadus", name: "Tornadus", r: "unova", g: 5, t1: "flying", leg: true, evo: ["Tornadus"], desc: "Expels fierce gales from its tail, racing at 200 mph." },
   { n: 642, id: "thundurus", name: "Thundurus", r: "unova", g: 5, t1: "electric", t2: "flying", leg: true, evo: ["Thundurus"], desc: "Flies across Unova firing lightning bolts from its tail." },
   { n: 645, id: "landorus", name: "Landorus", r: "unova", g: 5, t1: "ground", t2: "flying", leg: true, evo: ["Landorus"], desc: "Nurtures fertile soil wherever it descends from the clouds." },
@@ -162,15 +162,15 @@ const RAW_ENTRIES: RawPokedexTuple[] = [
   // ================= KALOS (Gen 6) =================
   { n: 661, id: "fletchling", name: "Fletchling", r: "kalos", g: 6, t1: "normal", t2: "flying", evo: ["Fletchling", "Fletchinder", "Talonflame"], desc: "Communicates with fellows using cheerful chirps." },
   { n: 662, id: "fletchinder", name: "Fletchinder", r: "kalos", g: 6, t1: "fire", t2: "flying", evo: ["Fletchling", "Fletchinder", "Talonflame"], desc: "Heats its flame sac to accelerate to blistering speeds." },
-  { n: 663, id: "talonflame", name: "Talonflame", r: "kalos", g: 6, t1: "fire", t2: "flying", rar: "epic", evo: ["Fletchling", "Fletchinder", "Talonflame"], desc: "Dives at over 300 mph, showering embers from its wings." },
+  { n: 663, id: "talonflame", name: "Talonflame", r: "kalos", g: 6, t1: "fire", t2: "flying", rar: "epic", evo: ["Fletchling", "Fletchinder", "Talonflame"], desc: "Dives at over 300 mph, showering embers from its wings.", play: "talonflame", unlock: "Shop: 1500 Coins" },
   { n: 666, id: "vivillon", name: "Vivillon", r: "kalos", g: 6, t1: "bug", t2: "flying", evo: ["Scatterbug", "Spewpa", "Vivillon"], desc: "Its wing patterns vary depending on the climate of its home." },
   { n: 701, id: "hawlucha", name: "Hawlucha", r: "kalos", g: 6, t1: "fighting", t2: "flying", rar: "rare", evo: ["Hawlucha"], desc: "Gracefully glides into acrobatic aerial finishing moves." },
   { n: 714, id: "noibat", name: "Noibat", r: "kalos", g: 6, t1: "flying", t2: "dragon", evo: ["Noibat", "Noivern"], desc: "Uses 200,000-Hz ultrasonic waves to locate ripe fruit." },
-  { n: 715, id: "noivern", name: "Noivern", r: "kalos", g: 6, t1: "flying", t2: "dragon", rar: "epic", evo: ["Noibat", "Noivern"], desc: "Cruises moonless skies emitting boulder-shattering sonic waves." },
-  { n: 717, id: "yveltal", name: "Yveltal", r: "kalos", g: 6, t1: "dark", t2: "flying", leg: true, evo: ["Yveltal"], desc: "Spreads its crimson wings wide when absorbing life energy." },
+  { n: 715, id: "noivern", name: "Noivern", r: "kalos", g: 6, t1: "flying", t2: "dragon", rar: "epic", evo: ["Noibat", "Noivern"], desc: "Cruises moonless skies emitting boulder-shattering sonic waves.", play: "noivern", unlock: "Shop: 1500 Coins" },
+  { n: 717, id: "yveltal", name: "Yveltal", r: "kalos", g: 6, t1: "dark", t2: "flying", leg: true, evo: ["Yveltal"], desc: "Spreads its crimson wings wide when absorbing life energy.", play: "yveltal", unlock: "Shop: 3500 Coins" },
 
   // ================= ALOLA (Gen 7) =================
-  { n: 722, id: "rowlet", name: "Rowlet", r: "alola", g: 7, t1: "grass", t2: "flying", evo: ["Rowlet", "Dartrix", "Decidueye"], desc: "Silently glides down on unsuspecting foes without a sound." },
+  { n: 722, id: "rowlet", name: "Rowlet", r: "alola", g: 7, t1: "grass", t2: "flying", evo: ["Rowlet", "Dartrix", "Decidueye"], desc: "Silently glides down on unsuspecting foes without a sound.", play: "rowlet", unlock: "Starter or Shop" },
   { n: 723, id: "dartrix", name: "Dartrix", r: "alola", g: 7, t1: "grass", t2: "flying", rar: "rare", evo: ["Rowlet", "Dartrix", "Decidueye"], desc: "Throws razor-sharp quill feathers with pinpoint precision." },
   { n: 731, id: "pikipek", name: "Pikipek", r: "alola", g: 7, t1: "normal", t2: "flying", evo: ["Pikipek", "Trumbeak", "Toucannon"], desc: "Pecks at trees 16 times per second to carve nests." },
   { n: 732, id: "trumbeak", name: "Trumbeak", r: "alola", g: 7, t1: "normal", t2: "flying", evo: ["Pikipek", "Trumbeak", "Toucannon"], desc: "Fires berry seeds from its beak like rapid-fire pellets." },
@@ -182,17 +182,17 @@ const RAW_ENTRIES: RawPokedexTuple[] = [
   // ================= GALAR (Gen 8) =================
   { n: 821, id: "rookidee", name: "Rookidee", r: "galar", g: 8, t1: "flying", evo: ["Rookidee", "Corvisquire", "Corviknight"], desc: "Small but fearless bird that darts nimbly around larger foes." },
   { n: 822, id: "corvisquire", name: "Corvisquire", r: "galar", g: 8, t1: "flying", evo: ["Rookidee", "Corvisquire", "Corviknight"], desc: "Cleverly uses stones and ropes as tools while airborne." },
-  { n: 823, id: "corviknight", name: "Corviknight", r: "galar", g: 8, t1: "flying", t2: "steel", rar: "epic", evo: ["Rookidee", "Corvisquire", "Corviknight"], desc: "Rules Galar skies as an armored Flying Taxi partner." },
+  { n: 823, id: "corviknight", name: "Corviknight", r: "galar", g: 8, t1: "flying", t2: "steel", rar: "epic", evo: ["Rookidee", "Corvisquire", "Corviknight"], desc: "Rules Galar skies as an armored Flying Taxi partner.", play: "corviknight", unlock: "Shop: 1500 Coins" },
   { n: 845, id: "cramorant", name: "Cramorant", r: "galar", g: 8, t1: "flying", t2: "water", rar: "rare", evo: ["Cramorant"], desc: "Dives into waves to gulp down fish—and occasionally Pikachu." },
   { n: 905, id: "enamorus", name: "Enamorus", r: "galar", g: 8, t1: "fairy", t2: "flying", leg: true, evo: ["Enamorus"], desc: "Flies over the sea bringing the arrival of spring." },
 
   // ================= PALDEA (Gen 9) =================
   { n: 931, id: "squawkabilly", name: "Squawkabilly", r: "paldea", g: 9, t1: "normal", t2: "flying", evo: ["Squawkabilly"], desc: "Forms noisy flocks in Paldean cities differentiated by plumage." },
   { n: 940, id: "wattrel", name: "Wattrel", r: "paldea", g: 9, t1: "electric", t2: "flying", evo: ["Wattrel", "Kilowattrel"], desc: "Charges static electricity in its wing bones as it rides sea winds." },
-  { n: 941, id: "kilowattrel", name: "Kilowattrel", r: "paldea", g: 9, t1: "electric", t2: "flying", rar: "rare", evo: ["Wattrel", "Kilowattrel"], desc: "Inflates its throat sac to amplify electricity and ride jet streams." },
+  { n: 941, id: "kilowattrel", name: "Kilowattrel", r: "paldea", g: 9, t1: "electric", t2: "flying", rar: "rare", evo: ["Wattrel", "Kilowattrel"], desc: "Inflates its throat sac to amplify electricity and ride jet streams.", play: "kilowattrel", unlock: "Shop: 500 Coins" },
   { n: 962, id: "bombirdier", name: "Bombirdier", r: "paldea", g: 9, t1: "flying", t2: "dark", rar: "rare", evo: ["Bombirdier"], desc: "Carries rocks in its chest apron to drop from high above." },
   { n: 973, id: "flamigo", name: "Flamigo", r: "paldea", g: 9, t1: "flying", t2: "fighting", rar: "rare", evo: ["Flamigo"], desc: "Ties its neck into a knot so belly energy won't leak out." },
-  { n: 993, id: "iron-jugulis", name: "Iron Jugulis", r: "paldea", g: 9, t1: "dark", t2: "flying", para: true, evo: ["Iron Jugulis"], desc: "A Paradox Pokémon resembling a mechanical Hydreigon." },
+  { n: 993, id: "iron-jugulis", name: "Iron Jugulis", r: "paldea", g: 9, t1: "dark", t2: "flying", para: true, evo: ["Iron Jugulis"], desc: "A Paradox Pokémon resembling a mechanical Hydreigon.", play: "iron-jugulis", unlock: "Shop: 1500 Coins" },
 ];
 
 export const POKEDEX_ENTRIES: PokedexEntry[] = RAW_ENTRIES.map(makeEntry).sort(

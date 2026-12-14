@@ -1,4 +1,4 @@
-import { CONFIG, GameModeConfig } from "../config";
+import { CLASSIC_DIFFICULTIES, ClassicDifficulty, CONFIG, GameModeConfig } from "../config";
 
 export function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
@@ -75,7 +75,8 @@ export interface DifficultyValues {
 export function computeDifficulty(
   mode: GameModeConfig,
   score: number,
-  wave: number
+  wave: number,
+  classicDifficulty: ClassicDifficulty = "intermediate"
 ): DifficultyValues {
   const D = CONFIG.DIFFICULTY;
   const effectiveScore = mode.waveSize ? score + (wave - 1) * 4 : score;
@@ -95,6 +96,13 @@ export function computeDifficulty(
 
   speed *= mode.speedMultiplier;
   gap = Math.max(88, gap * mode.gapMultiplier);
+
+  if (mode.id === "classic") {
+    const diff = CLASSIC_DIFFICULTIES[classicDifficulty] ?? CLASSIC_DIFFICULTIES.intermediate;
+    speed *= diff.speedMultiplier;
+    gap = Math.max(88, gap * diff.gapMultiplier);
+    spawnInterval *= diff.spawnIntervalMultiplier;
+  }
 
   return { speed, gap, spawnInterval };
 }

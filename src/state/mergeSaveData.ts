@@ -26,7 +26,23 @@ export function mergeSaveData(
 ): PlayerSaveData {
   const union = (a: string[], b: string[]): string[] => Array.from(new Set([...a, ...b]));
 
-  const ownedPokemonIds = union(cloud.ownedPokemonIds, local.ownedPokemonIds);
+  const localIntro = local.trainerIntro;
+  const cloudIntro = cloud.trainerIntro;
+  const useLocalStarterOnly =
+    localIntro.introCompleted &&
+    !cloudIntro.introCompleted &&
+    cloud.ownedPokemonIds.length <= 1 &&
+    local.ownedPokemonIds.length === 1;
+  const useCloudStarterOnly =
+    cloudIntro.introCompleted &&
+    !localIntro.introCompleted &&
+    local.ownedPokemonIds.length <= 1 &&
+    cloud.ownedPokemonIds.length === 1;
+  const ownedPokemonIds = useLocalStarterOnly
+    ? [...local.ownedPokemonIds]
+    : useCloudStarterOnly
+      ? [...cloud.ownedPokemonIds]
+      : union(cloud.ownedPokemonIds, local.ownedPokemonIds);
   const evolvedPokemonIds = union(cloud.evolvedPokemonIds, local.evolvedPokemonIds);
   const unlockedWorldIds = union(cloud.unlockedWorldIds, local.unlockedWorldIds);
   const completedChallenges = union(cloud.completedChallenges, local.completedChallenges);
@@ -63,9 +79,49 @@ export function mergeSaveData(
     ? union(cloud.dailyMissions.claimedIds, local.dailyMissions.claimedIds)
     : cloud.dailyMissions.claimedIds;
 
+  const mergedIntroCompleted = Boolean(cloudIntro.introCompleted || localIntro.introCompleted);
+  const mergedAvatar = cloudIntro.avatar ?? localIntro.avatar ?? null;
+  const mergedStarter = cloudIntro.starterPokemonId ?? localIntro.starterPokemonId ?? null;
+  const mergedReplayCount = Math.max(cloudIntro.introReplayCount, localIntro.introReplayCount);
+  const mergedCreatedAt = cloudIntro.createdAt ?? localIntro.createdAt ?? null;
+  const mergedStoryProgress = Math.max(cloudIntro.storyProgress, localIntro.storyProgress);
+  const mergedProfile =
+    cloud.profile.id !== "guest"
+      ? {
+          ...cloud.profile,
+          name:
+            cloud.profile.name && cloud.profile.name !== "Trainer"
+              ? cloud.profile.name
+              : local.profile.name,
+          avatar: mergedAvatar,
+          starterPokemonId: mergedStarter,
+          introCompleted: mergedIntroCompleted,
+          introReplayCount: mergedReplayCount,
+          createdAt: mergedCreatedAt,
+          storyProgress: mergedStoryProgress,
+        }
+      : {
+          ...local.profile,
+          avatar: mergedAvatar,
+          starterPokemonId: mergedStarter,
+          introCompleted: mergedIntroCompleted,
+          introReplayCount: mergedReplayCount,
+          createdAt: mergedCreatedAt,
+          storyProgress: mergedStoryProgress,
+        };
+
   return {
     saveVersion: cloud.saveVersion,
-    profile: cloud.profile.id !== "guest" ? cloud.profile : local.profile,
+    profile: mergedProfile,
+    trainerIntro: {
+      avatar: mergedAvatar,
+      starterPokemonId: mergedStarter,
+      introCompleted: mergedIntroCompleted,
+      introReplayCount: mergedReplayCount,
+      createdAt: mergedCreatedAt,
+      storyProgress: mergedStoryProgress,
+    },
+    classicDifficulty: local.classicDifficulty ?? cloud.classicDifficulty,
     coins: hasUnsyncedLocal ? Math.max(local.coins, cloud.coins) : cloud.coins,
     pokeBalls: hasUnsyncedLocal ? Math.max(local.pokeBalls, cloud.pokeBalls) : cloud.pokeBalls,
     ownedPokemonIds,
@@ -91,7 +147,63 @@ export function mergeSaveData(
         ? local.dailyMissions.lastActiveDate
         : cloud.dailyMissions.lastActiveDate,
     },
-    settings: cloud.settings,
+    economy: {
+      ...cloud.economy,
+      ownedAccessories: union(cloud.economy.ownedAccessories, local.economy.ownedAccessories),
+      equippedAccessories: {
+        ...local.economy.equippedAccessories,
+        ...cloud.economy.equippedAccessories,
+      },
+      pass: {
+        ...cloud.economy.pass,
+        xp: Math.max(cloud.economy.pass.xp, local.economy.pass.xp),
+        isPremium: Boolean(cloud.economy.pass.isPremium || local.economy.pass.isPremium),
+        claimedFreeLevels: Array.from(
+          new Set([
+            ...cloud.economy.pass.claimedFreeLevels,
+            ...local.economy.pass.claimedFreeLevels,
+          ])
+        ),
+        claimedPremiumLevels: Array.from(
+          new Set([
+            ...cloud.economy.pass.claimedPremiumLevels,
+            ...local.economy.pass.claimedPremiumLevels,
+          ])
+        ),
+      },
+      processedOrderIds: union(
+        cloud.economy.processedOrderIds,
+        local.economy.processedOrderIds
+      ),
+      transactions:
+        cloud.economy.transactions.length >= local.economy.transactions.length
+          ? cloud.economy.transactions
+          : local.economy.transactions,
+    },
+    gacha: {
+      ...cloud.gacha,
+      boosterInventory: {
+        ...local.gacha.boosterInventory,
+        ...cloud.gacha.boosterInventory,
+      },
+      ballInventory: {
+        ...local.gacha.ballInventory,
+        ...cloud.gacha.ballInventory,
+      },
+      pityByBanner: {
+        ...local.gacha.pityByBanner,
+        ...cloud.gacha.pityByBanner,
+      },
+      processedGachaTxIds: union(
+        cloud.gacha.processedGachaTxIds,
+        local.gacha.processedGachaTxIds
+      ),
+      activeEncounter: local.gacha.activeEncounter ?? cloud.gacha.activeEncounter,
+    },
+    settings: {
+      ...cloud.settings,
+      display: local.settings.display ?? cloud.settings.display,
+    },
   };
 }
 

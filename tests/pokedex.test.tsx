@@ -88,7 +88,7 @@ describe("Pokédex Data Validation", () => {
     for (const p of POKEMON_ROSTER) {
       expect(POKEDEX_ENTRIES.some((e) => e.playableId === p.id)).toBe(true);
     }
-    expect(POKEMON_ROSTER.length).toBe(6);
+    expect(POKEMON_ROSTER.length).toBeGreaterThanOrEqual(14);
   });
 
   it("has no duplicate National Pokédex IDs or duplicate names, and valid types/generations", () => {

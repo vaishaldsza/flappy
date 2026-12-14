@@ -115,6 +115,83 @@ export class SoundManager {
   playHit(): void {
     this.playTone("sawtooth", 200, 55, 0.24, 0.2);
   }
+
+  playDialogueAdvance(): void {
+    this.playTone("triangle", 520, 660, 0.06, 0.08);
+  }
+
+  playSelect(): void {
+    this.playTone("sine", 460, 700, 0.09, 0.11);
+  }
+
+  playMenuTransition(): void {
+    this.playTone("triangle", 340, 540, 0.16, 0.09);
+  }
+
+  playStarterReveal(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const notes = [392, 493.88, 587.33, 783.99];
+    const now = ctx.currentTime;
+    const base = Math.max(0.001, 0.11 * this.volume);
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + i * 0.07);
+      gain.gain.setValueAtTime(0.001, now + i * 0.07);
+      gain.gain.linearRampToValueAtTime(base, now + i * 0.07 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.07);
+      osc.stop(now + i * 0.07 + 0.26);
+    });
+  }
+
+  playStarterConfirm(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    const now = ctx.currentTime;
+    const base = Math.max(0.001, 0.13 * this.volume);
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      gain.gain.setValueAtTime(0.001, now + i * 0.09);
+      gain.gain.linearRampToValueAtTime(base, now + i * 0.09 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.36);
+    });
+  }
+
+  private introTimer: number | null = null;
+  private introStep = 0;
+
+  startIntroMusic(): void {
+    if (this.introTimer !== null || typeof window === "undefined") return;
+    const melody = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 293.66, 392.0];
+    const playStep = () => {
+      if (this.muted || this.volume <= 0) return;
+      const freq = melody[this.introStep % melody.length]!;
+      this.introStep += 1;
+      this.playTone("sine", freq, freq * 1.005, 0.52, 0.032);
+    };
+    playStep();
+    this.introTimer = window.setInterval(playStep, 560);
+  }
+
+  stopIntroMusic(): void {
+    if (this.introTimer !== null && typeof window !== "undefined") {
+      window.clearInterval(this.introTimer);
+      this.introTimer = null;
+    }
+  }
 }
 
 export const soundManager = new SoundManager();

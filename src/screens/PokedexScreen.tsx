@@ -14,6 +14,7 @@ import {
 } from "../data/pokemonCategories";
 import { RARITIES, RarityId } from "../data/rarity";
 import { REGIONS, REGIONS_BY_ID, RegionId } from "../data/regions";
+import { getTranslations } from "../i18n/translations";
 import { canEvolvePokemon, useGameStore } from "../state/GameStore";
 import { animatePulse, animateScreenEnter } from "../utils/animations";
 
@@ -21,16 +22,21 @@ interface PokedexScreenProps {
   onBack: () => void;
 }
 
+function getShinyArtworkUrl(nationalId: number): string {
+  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/${nationalId}.png`;
+}
+
 const PokedexArtwork: React.FC<{
   entry: PokedexEntry;
   unlocked: boolean;
   size: number;
-}> = ({ entry, unlocked, size }) => {
+  shiny?: boolean;
+}> = ({ entry, unlocked, size, shiny = false }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     setImgFailed(false);
-  }, [entry.nationalId]);
+  }, [entry.nationalId, shiny]);
 
   if (imgFailed) {
     return (
@@ -41,21 +47,21 @@ const PokedexArtwork: React.FC<{
           height: size,
           backgroundColor: ELEMENT_TYPE_COLORS[entry.primaryType],
         }}
-        aria-label={entry.name}
+        aria-label={shiny ? `Shiny ${entry.name}` : entry.name}
       >
-        <span>#{entry.nationalId}</span>
+        <span>{shiny ? "✨" : `#${entry.nationalId}`}</span>
       </div>
     );
   }
 
   return (
     <img
-      src={entry.artworkUrl}
-      alt={entry.name}
+      src={shiny ? getShinyArtworkUrl(entry.nationalId) : entry.artworkUrl}
+      alt={shiny ? `Shiny ${entry.name}` : entry.name}
       loading="lazy"
       width={size}
       height={size}
-      className={`dex-artwork${!unlocked && entry.playableId ? " is-locked" : ""}`}
+      className={`dex-artwork${!unlocked && entry.playableId ? " is-locked" : ""}${shiny ? " is-shiny" : ""}`}
       onError={() => setImgFailed(true)}
     />
   );
@@ -63,9 +69,12 @@ const PokedexArtwork: React.FC<{
 
 export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
   const { state, evolvePokemon } = useGameStore();
+  const t = getTranslations(state.settings.language);
   const [filters, setFilters] = useState<PokedexFilters>(DEFAULT_POKEDEX_FILTERS);
   const [modalEntry, setModalEntry] = useState<PokedexEntry | null>(null);
   const [confirmEvolve, setConfirmEvolve] = useState(false);
+  const [showShinyGrid, setShowShinyGrid] = useState(false);
+  const [modalShiny, setModalShiny] = useState(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -112,7 +121,7 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
 
   return (
     <div ref={rootRef} className="screen-shell">
-      <TopBar title={`Pokédex (${filteredEntries.length})`} onBack={onBack} />
+      <TopBar title={`${t.pokedex} (${filteredEntries.length})`} onBack={onBack} />
 
       <div className="screen-body dex-body">
         {/* Search */}
@@ -120,27 +129,29 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
           <input
             type="search"
             className="auth-input dex-search-input"
-            placeholder="Search name, #ID, type, or region..."
+            placeholder={t.searchPokedex}
             aria-label="Search Pokédex"
             value={filters.search}
             onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
           />
           {(filters.search ||
             filters.region !== "all" ||
-            filters.flyingTypeOnly ||
-            filters.canFlyNonFlyingOnly ||
             filters.legendaryOnly ||
             filters.mythicalOnly ||
             filters.paradoxOnly ||
+            showShinyGrid ||
             filters.rarity !== "all" ||
             filters.unlockStatus !== "all" ||
             filters.generation !== "all") && (
             <button
               type="button"
               className="mini-btn"
-              onClick={() => setFilters(DEFAULT_POKEDEX_FILTERS)}
+              onClick={() => {
+                setFilters(DEFAULT_POKEDEX_FILTERS);
+                setShowShinyGrid(false);
+              }}
             >
-              Clear
+              {t.clear}
             </button>
           )}
         </div>
@@ -174,21 +185,11 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
         <div className="dex-filter-chips">
           <button
             type="button"
-            aria-pressed={filters.flyingTypeOnly}
-            className={`dex-chip${filters.flyingTypeOnly ? " active" : ""}`}
-            onClick={() => setFilters((f) => ({ ...f, flyingTypeOnly: !f.flyingTypeOnly }))}
+            aria-pressed={showShinyGrid}
+            className={`dex-chip shiny-chip${showShinyGrid ? " active" : ""}`}
+            onClick={() => setShowShinyGrid((s) => !s)}
           >
-            Flying Type
-          </button>
-          <button
-            type="button"
-            aria-pressed={filters.canFlyNonFlyingOnly}
-            className={`dex-chip${filters.canFlyNonFlyingOnly ? " active" : ""}`}
-            onClick={() =>
-              setFilters((f) => ({ ...f, canFlyNonFlyingOnly: !f.canFlyNonFlyingOnly }))
-            }
-          >
-            Can Fly (Non-Flying)
+            ✨ {t.shiny}
           </button>
           <button
             type="button"
@@ -196,7 +197,7 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
             className={`dex-chip${filters.legendaryOnly ? " active" : ""}`}
             onClick={() => setFilters((f) => ({ ...f, legendaryOnly: !f.legendaryOnly }))}
           >
-            Legendary
+            {t.legendary}
           </button>
           <button
             type="button"
@@ -204,7 +205,7 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
             className={`dex-chip${filters.mythicalOnly ? " active" : ""}`}
             onClick={() => setFilters((f) => ({ ...f, mythicalOnly: !f.mythicalOnly }))}
           >
-            Mythical
+            {t.mythical}
           </button>
           <button
             type="button"
@@ -212,7 +213,7 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
             className={`dex-chip${filters.paradoxOnly ? " active" : ""}`}
             onClick={() => setFilters((f) => ({ ...f, paradoxOnly: !f.paradoxOnly }))}
           >
-            Paradox
+            {t.paradox}
           </button>
         </div>
 
@@ -270,7 +271,7 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
 
         {/* Cards Grid */}
         {filteredEntries.length === 0 ? (
-          <p className="info-note">No Pokémon match the selected filters.</p>
+          <p className="info-note">{t.noPokemonMatch}</p>
         ) : (
           <div className="dex-grid">
             {filteredEntries.map((entry) => {
@@ -284,16 +285,27 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
                   type="button"
                   className="dex-card"
                   style={{ borderColor: rarity.colorHex }}
-                  onClick={() => setModalEntry(entry)}
+                  onClick={() => {
+                    setModalShiny(showShinyGrid);
+                    setModalEntry(entry);
+                  }}
                 >
                   <div className="dex-card-top">
-                    <span className="dex-num">#{String(entry.nationalId).padStart(3, "0")}</span>
+                    <span className="dex-num">
+                      #{String(entry.nationalId).padStart(3, "0")}
+                      {showShinyGrid ? " ✨" : ""}
+                    </span>
                     <span className="dex-lock-icon" aria-label={unlocked ? "Unlocked" : "Locked"}>
                       {unlocked ? "✅" : entry.playableId ? "🔒" : "📖"}
                     </span>
                   </div>
 
-                  <PokedexArtwork entry={entry} unlocked={unlocked} size={56} />
+                  <PokedexArtwork
+                    entry={entry}
+                    unlocked={unlocked}
+                    size={56}
+                    shiny={showShinyGrid}
+                  />
 
                   <div className="dex-card-name">{entry.name}</div>
 
@@ -352,7 +364,30 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
             </div>
 
             <div className="dex-modal-hero">
-              <PokedexArtwork entry={modalEntry} unlocked={playableOwned} size={88} />
+              <div className="dex-modal-art-col">
+                <PokedexArtwork
+                  entry={modalEntry}
+                  unlocked={playableOwned}
+                  size={96}
+                  shiny={modalShiny}
+                />
+                <div className="shiny-toggle-row" role="group" aria-label="Form selector">
+                  <button
+                    type="button"
+                    className={`mini-btn${!modalShiny ? " active-shiny" : ""}`}
+                    onClick={() => setModalShiny(false)}
+                  >
+                    {t.normal}
+                  </button>
+                  <button
+                    type="button"
+                    className={`mini-btn${modalShiny ? " active-shiny" : ""}`}
+                    onClick={() => setModalShiny(true)}
+                  >
+                    ✨ {t.shiny}
+                  </button>
+                </div>
+              </div>
               <div className="dex-modal-meta">
                 <div className="dex-type-row">
                   <span
@@ -391,11 +426,31 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
 
             <p className="detail-line">{modalEntry.description}</p>
 
+            {/* Extended Details Grid */}
+            <div className="dex-details-grid">
+              <div className="trainer-stat-box">
+                <span className="trainer-stat-label">{t.nationalId}</span>
+                <span className="trainer-stat-val">#{String(modalEntry.nationalId).padStart(3, "0")}</span>
+              </div>
+              <div className="trainer-stat-box">
+                <span className="trainer-stat-label">{t.region}</span>
+                <span className="trainer-stat-val">{REGIONS_BY_ID[modalEntry.region].name}</span>
+              </div>
+              <div className="trainer-stat-box">
+                <span className="trainer-stat-label">{t.generation}</span>
+                <span className="trainer-stat-val">Gen {modalEntry.generation}</span>
+              </div>
+              <div className="trainer-stat-box">
+                <span className="trainer-stat-label">Form</span>
+                <span className="trainer-stat-val">{modalShiny ? `✨ ${t.shiny}` : t.normal}</span>
+              </div>
+            </div>
+
             <div className="evo-box">
-              <strong>Evolution Chain:</strong>{" "}
+              <strong>{t.evolutionChain}:</strong>{" "}
               <span className="evo-chain-text">{modalEntry.evolutionChain.join(" → ")}</span>
               <div className="detail-line" style={{ marginTop: 4 }}>
-                <strong>Status:</strong>{" "}
+                <strong>{t.status}:</strong>{" "}
                 {playableOwned
                   ? playableEvolved
                     ? "✨ Unlocked & Evolved"
@@ -407,9 +462,48 @@ export const PokedexScreen: React.FC<PokedexScreenProps> = ({ onBack }) => {
             {playablePokemon && (
               <div className="evo-box">
                 <strong>
-                  Playable Ability: {ABILITIES[playablePokemon.abilityId].icon}{" "}
+                  {t.playableStats} &amp; {t.ability}:{" "}
+                  {ABILITIES[playablePokemon.abilityId].icon}{" "}
                   {ABILITIES[playablePokemon.abilityId].name}
                 </strong>
+                <p className="detail-line" style={{ marginTop: 4 }}>
+                  {ABILITIES[playablePokemon.abilityId].description} (
+                  {ABILITIES[playablePokemon.abilityId].duration}s • CD{" "}
+                  {ABILITIES[playablePokemon.abilityId].cooldown}s)
+                </p>
+                <div className="stat-bars" style={{ marginTop: 8 }}>
+                  <div className="stat-row">
+                    <span>{t.flapPower}</span>
+                    <div className="stat-track">
+                      <div
+                        className="stat-fill"
+                        style={{ width: `${Math.min(100, playablePokemon.stats.flapPower * 75)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="stat-row">
+                    <span>{t.weight}</span>
+                    <div className="stat-track">
+                      <div
+                        className="stat-fill"
+                        style={{
+                          width: `${Math.min(100, playablePokemon.stats.gravityScale * 75)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="stat-row">
+                    <span>{t.agility}</span>
+                    <div className="stat-track">
+                      <div
+                        className="stat-fill"
+                        style={{
+                          width: `${Math.min(100, (2 - playablePokemon.stats.hitboxScale) * 75)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
                 <ul className="evo-checklist">
                   {playablePokemon.evolutions[0].missions.map((m) => {
                     const pStats = state.pokemonStats[playablePokemon.id] ?? {

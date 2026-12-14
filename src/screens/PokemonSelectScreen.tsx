@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PokemonSpritePreview } from "../components/PokemonSpritePreview";
 import { TopBar } from "../components/TopBar";
 import { ABILITIES } from "../data/abilities";
+import { POKEDEX_ENTRIES } from "../data/pokedex";
 import { POKEMON_ROSTER } from "../data/pokemon";
 import { RARITIES } from "../data/rarity";
+import { RegionId, REGIONS } from "../data/regions";
 import { canEvolvePokemon, useGameStore } from "../state/GameStore";
 import { animateCarouselSnap, animatePulse, animateScreenEnter } from "../utils/animations";
 
@@ -19,11 +21,37 @@ export const PokemonSelectScreen: React.FC<PokemonSelectScreenProps> = ({
   onGoShop,
 }) => {
   const { state, selectPokemon, evolvePokemon } = useGameStore();
+  const [regionFilter, setRegionFilter] = useState<"all" | RegionId>("all");
+
+  const regionByPokemonId = useMemo(() => {
+    const map = new Map<string, { id: RegionId; name: string }>();
+    for (const entry of POKEDEX_ENTRIES) {
+      if (entry.playableId) {
+        const reg = REGIONS.find((r) => r.id === entry.region);
+        map.set(entry.playableId, {
+          id: entry.region,
+          name: reg?.name ?? entry.region,
+        });
+      }
+    }
+    return map;
+  }, []);
+
+  const filteredRoster = useMemo(() => {
+    if (regionFilter === "all") return POKEMON_ROSTER;
+    return POKEMON_ROSTER.filter((p) => regionByPokemonId.get(p.id)?.id === regionFilter);
+  }, [regionFilter, regionByPokemonId]);
+
   const initialIndex = Math.max(
     0,
-    POKEMON_ROSTER.findIndex((p) => p.id === state.selectedPokemonId)
+    filteredRoster.findIndex((p) => p.id === state.selectedPokemonId)
   );
   const [index, setIndex] = useState(initialIndex);
+
+  useEffect(() => {
+    const idx = filteredRoster.findIndex((p) => p.id === state.selectedPokemonId);
+    setIndex(idx >= 0 ? idx : 0);
+  }, [regionFilter, filteredRoster, state.selectedPokemonId]);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -37,7 +65,8 @@ export const PokemonSelectScreen: React.FC<PokemonSelectScreenProps> = ({
   }, []);
 
   const step = (dir: -1 | 1) => {
-    setIndex((prev) => (prev + dir + POKEMON_ROSTER.length) % POKEMON_ROSTER.length);
+    if (filteredRoster.length === 0) return;
+    setIndex((prev) => (prev + dir + filteredRoster.length) % filteredRoster.length);
     animateCarouselSnap(cardRef.current, dir);
   };
 
@@ -53,9 +82,10 @@ export const PokemonSelectScreen: React.FC<PokemonSelectScreenProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  });
 
-  const pokemon = POKEMON_ROSTER[index]!;
+  const pokemon = filteredRoster[index] ?? filteredRoster[0] ?? POKEMON_ROSTER[0]!;
+  const pokemonRegion = regionByPokemonId.get(pokemon.id);
   const isOwned = state.ownedPokemonIds.includes(pokemon.id);
   const isEvolved = state.evolvedPokemonIds.includes(pokemon.id);
   const canEvolve = canEvolvePokemon(state, pokemon.id);
@@ -74,6 +104,36 @@ export const PokemonSelectScreen: React.FC<PokemonSelectScreenProps> = ({
     <div ref={rootRef} className="screen-shell">
       <TopBar title="Select Pokémon" onBack={onBack} />
       <div className="screen-body carousel-body">
+        <div className="select-region-tabs" role="tablist" aria-label="Filter Pokémon by region">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={regionFilter === "all"}
+            className={`region-tab-chip${regionFilter === "all" ? " active" : ""}`}
+            onClick={() => setRegionFilter("all")}
+          >
+            All ({POKEMON_ROSTER.length})
+          </button>
+          {REGIONS.map((reg) => {
+            const count = POKEMON_ROSTER.filter(
+              (p) => regionByPokemonId.get(p.id)?.id === reg.id
+            ).length;
+            if (count === 0) return null;
+            return (
+              <button
+                key={reg.id}
+                type="button"
+                role="tab"
+                aria-selected={regionFilter === reg.id}
+                className={`region-tab-chip${regionFilter === reg.id ? " active" : ""}`}
+                onClick={() => setRegionFilter(reg.id)}
+              >
+                {reg.name} ({count})
+              </button>
+            );
+          })}
+        </div>
+
         <div
           className="carousel-stage"
           onPointerDown={(e) => {
@@ -106,7 +166,10 @@ export const PokemonSelectScreen: React.FC<PokemonSelectScreenProps> = ({
               <span className="rarity-badge" style={{ backgroundColor: rarity.colorHex }}>
                 {rarity.label} {isEvolved ? "• ✨ Stage 2" : ""}
               </span>
-              <span className="type-badge">{pokemon.type.toUpperCase()}</span>
+              <span className="type-badge">
+                {pokemonRegion ? `${pokemonRegion.name.toUpperCase()} • ` : ""}
+                {pokemon.type.toUpperCase()}
+              </span>
             </div>
 
             <div className="poke-preview-wrap">
@@ -175,10 +238,16 @@ export const PokemonSelectScreen: React.FC<PokemonSelectScreenProps> = ({
           </button>
         </div>
 
-        <div className="carousel-dots" aria-hidden="true">
-          {POKEMON_ROSTER.map((p, i) => (
-            <span key={p.id} className={`dot${i === index ? " active" : ""}`} />
-          ))}
+        <div className="carousel-dots" aria-live="polite">
+          {filteredRoster.length <= 12 ? (
+            filteredRoster.map((p, i) => (
+              <span key={p.id} className={`dot${i === index ? " active" : ""}`} />
+            ))
+          ) : (
+            <span className="carousel-counter">
+              {index + 1} / {filteredRoster.length}
+            </span>
+          )}
         </div>
 
         <div className="action-row">

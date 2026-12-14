@@ -2,6 +2,7 @@ import React from "react";
 import { useGameStore } from "../state/GameStore";
 
 export type ScreenId =
+  | "story_intro"
   | "main_menu"
   | "mode_select"
   | "pokemon_select"
@@ -11,6 +12,12 @@ export type ScreenId =
   | "shop"
   | "pokedex"
   | "missions"
+  | "pass"
+  | "wallet"
+  | "summon"
+  | "encounter"
+  | "boosters"
+  | "inventory"
   | "leaderboard"
   | "settings";
 

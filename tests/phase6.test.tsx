@@ -124,7 +124,7 @@ describe("Phase 6: Save Migration & ErrorBoundary", () => {
 describe("Phase 6: Asset Check Script", () => {
   it("reports placeholder entries cleanly when no custom PNGs are present", () => {
     const entries = checkAssets(path.join(os.tmpdir(), "nonexistent-pokefly-public"));
-    expect(entries.length).toBe(6 * 2 + 3 + 5); // 6 base + 6 evolved + 3 bosses + 5 worlds
+    expect(entries.length).toBe(POKEMON_ROSTER.length * 2 + 3 + 5); // base + evolved + 3 bosses + 5 worlds
     expect(entries.every((e) => e.status === "placeholder")).toBe(true);
   });
 });

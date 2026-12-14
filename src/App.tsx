@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { ScreenId } from "./components/TopBar";
+import { StoryIntroFlow } from "./components/intro/StoryIntroFlow";
+import { ScreenId, } from "./components/TopBar";
 import { AbilitySnapshot } from "./game/abilities/AbilityController";
 import { BossStateSnapshot } from "./game/boss/BossController";
 import { EventBus, GameOverPayload, HudUpdatePayload } from "./game/bridge/EventBus";
 import { GameState } from "./game/config";
-import { createPhaserGame } from "./game/createPhaserGame";
+import { applyPhaserScaleMode, createPhaserGame } from "./game/createPhaserGame";
 import { GameHudOverlay } from "./screens/GameHudOverlay";
 import { MainMenuScreen } from "./screens/MainMenuScreen";
 import { ModeSelectScreen } from "./screens/ModeSelectScreen";
@@ -12,6 +13,12 @@ import { PokemonSelectScreen } from "./screens/PokemonSelectScreen";
 import { WorldSelectScreen } from "./screens/WorldSelectScreen";
 import { authService } from "./services/AuthService";
 import { useGameStore } from "./state/GameStore";
+import {
+  computeContainerStyle,
+  exitGameFullscreen,
+  requestGameFullscreen,
+  useViewportInfo,
+} from "./utils/display";
 
 // Code-split secondary screens & modals to keep initial JS bundle small
 const ShopScreen = lazy(() =>
@@ -22,6 +29,24 @@ const PokedexScreen = lazy(() =>
 );
 const MissionsScreen = lazy(() =>
   import("./screens/MissionsScreen").then((m) => ({ default: m.MissionsScreen }))
+);
+const PassScreen = lazy(() =>
+  import("./screens/PassScreen").then((m) => ({ default: m.PassScreen }))
+);
+const WalletScreen = lazy(() =>
+  import("./screens/WalletScreen").then((m) => ({ default: m.WalletScreen }))
+);
+const BoostersScreen = lazy(() =>
+  import("./screens/BoostersScreen").then((m) => ({ default: m.BoostersScreen }))
+);
+const SummonScreen = lazy(() =>
+  import("./screens/SummonScreen").then((m) => ({ default: m.SummonScreen }))
+);
+const CaptureEncounterScreen = lazy(() =>
+  import("./screens/CaptureEncounterScreen").then((m) => ({ default: m.CaptureEncounterScreen }))
+);
+const InventoryScreen = lazy(() =>
+  import("./screens/InventoryScreen").then((m) => ({ default: m.InventoryScreen }))
 );
 const LeaderboardScreen = lazy(() =>
   import("./screens/LeaderboardScreen").then((m) => ({ default: m.LeaderboardScreen }))
@@ -47,14 +72,22 @@ export function App() {
     pendingMigration,
     resolveMigration,
     setProfileName,
+    completeIntro,
     handleSignedOut,
     applyRunRewards,
     recordDailyEvent,
     setMuted,
   } = useGameStore();
   const phaserRootRef = useRef<HTMLDivElement | null>(null);
+  const gameContainerRef = useRef<HTMLDivElement | null>(null);
+  const phaserGameRef = useRef<ReturnType<typeof createPhaserGame> | null>(null);
+  const viewport = useViewportInfo();
+  const containerStyle = computeContainerStyle(state.settings.display, viewport);
 
-  const [screen, setScreen] = useState<ScreenId>("main_menu");
+  const [screen, setScreen] = useState<ScreenId>(() =>
+    state.trainerIntro.introCompleted ? "main_menu" : "story_intro"
+  );
+  const [isReplayingIntro, setIsReplayingIntro] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [gameState, setGameState] = useState<GameState>("mode_select");
   const [banner, setBanner] = useState<string | null>(null);
@@ -98,11 +131,27 @@ export function App() {
   const worldIdRef = useRef(state.selectedWorldId);
   worldIdRef.current = state.selectedWorldId;
 
+  const screenFitRef = useRef(state.settings.display.screenFit);
+  screenFitRef.current = state.settings.display.screenFit;
+
   useEffect(() => {
     const container = phaserRootRef.current;
     if (!container) return;
 
     const game = createPhaserGame(container);
+    phaserGameRef.current = game;
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            applyPhaserScaleMode(
+              game,
+              screenFitRef.current,
+              container.clientWidth,
+              container.clientHeight
+            );
+          })
+        : null;
+    resizeObserver?.observe(container);
     let bannerTimer: number | undefined;
     let prevBallsRun = 0;
 
@@ -170,10 +219,24 @@ export function App() {
 
     return () => {
       if (bannerTimer) window.clearTimeout(bannerTimer);
+      resizeObserver?.disconnect();
       for (const unsub of unsubs) unsub();
+      phaserGameRef.current = null;
       game.destroy(true);
     };
   }, []);
+
+  useEffect(() => {
+    const game = phaserGameRef.current;
+    const container = phaserRootRef.current;
+    if (!game) return;
+    applyPhaserScaleMode(
+      game,
+      state.settings.display.screenFit,
+      container?.clientWidth,
+      container?.clientHeight
+    );
+  }, [state.settings.display.screenFit, viewport.width, viewport.height]);
 
   useEffect(() => {
     EventBus.emit("setMute", state.settings.muted);
@@ -181,20 +244,41 @@ export function App() {
     EventBus.emit("setScreenShake", state.settings.screenShake);
   }, [state.settings.muted, state.settings.sfxVolume, state.settings.screenShake]);
 
+  // If cloud sync hydrates a save that has already completed the intro, skip to main menu
+  useEffect(() => {
+    if (screen === "story_intro" && !isReplayingIntro && state.trainerIntro.introCompleted) {
+      setScreen("main_menu");
+    }
+  }, [screen, isReplayingIntro, state.trainerIntro.introCompleted]);
+
+  const startReplayIntro = () => {
+    setIsReplayingIntro(true);
+    setScreen("story_intro");
+  };
+
   const startGame = () => {
     setScreen("game");
     EventBus.emit("startGame", {
       pokemonId: state.selectedPokemonId,
       worldId: state.selectedWorldId,
       mode: state.selectedMode,
+      classicDifficulty: state.classicDifficulty,
       challengeIndex: state.challengeIndex,
       isEvolved: state.evolvedPokemonIds.includes(state.selectedPokemonId),
     });
   };
 
   return (
-    <main className="page">
-      <div className="game-container">
+    <main
+      className={`page mode-${state.settings.display.displayMode} orient-${viewport.orientation}`}
+      data-display-mode={state.settings.display.displayMode}
+      data-orientation={viewport.orientation}
+    >
+      <div
+        ref={gameContainerRef}
+        className={`game-container fit-${state.settings.display.screenFit}${screen === "game" ? " is-playing" : ""}`}
+        style={containerStyle}
+      >
         <div
           ref={phaserRootRef}
           className={`phaser-root${screen === "game" ? "" : " is-hidden"}`}
@@ -212,10 +296,33 @@ export function App() {
           />
         )}
 
+        {screen === "story_intro" && (
+          <StoryIntroFlow
+            initialName={state.profile.name}
+            initialAvatar={state.trainerIntro.avatar}
+            initialStarter={state.trainerIntro.starterPokemonId}
+            isReplay={isReplayingIntro}
+            onComplete={({ name, avatar, starterPokemonId }) => {
+              completeIntro({ name, avatar, starterPokemonId, isReplay: isReplayingIntro });
+              setIsReplayingIntro(false);
+              setScreen("main_menu");
+            }}
+            onCancelReplay={
+              isReplayingIntro
+                ? () => {
+                    setIsReplayingIntro(false);
+                    setScreen("main_menu");
+                  }
+                : undefined
+            }
+          />
+        )}
+
         {screen === "main_menu" && (
           <MainMenuScreen
             onNavigate={setScreen}
             onOpenAuth={() => setShowAuthModal(true)}
+            onReplayIntro={startReplayIntro}
           />
         )}
 
@@ -253,16 +360,62 @@ export function App() {
             />
           )}
 
-          {screen === "shop" && <ShopScreen onBack={() => setScreen("main_menu")} />}
+          {screen === "shop" && (
+            <ShopScreen
+              onBack={() => setScreen("main_menu")}
+              onOpenAuth={() => setShowAuthModal(true)}
+            />
+          )}
           {screen === "pokedex" && <PokedexScreen onBack={() => setScreen("main_menu")} />}
-          {screen === "missions" && <MissionsScreen onBack={() => setScreen("main_menu")} />}
+          {screen === "missions" && (
+            <MissionsScreen
+              onBack={() => setScreen("main_menu")}
+              onOpenPass={() => setScreen("pass")}
+            />
+          )}
+          {screen === "pass" && (
+            <PassScreen
+              onBack={() => setScreen("main_menu")}
+              onOpenAuth={() => setShowAuthModal(true)}
+            />
+          )}
+          {screen === "wallet" && (
+            <WalletScreen
+              onBack={() => setScreen("main_menu")}
+              onOpenShop={() => setScreen("shop")}
+            />
+          )}
+          {screen === "boosters" && <BoostersScreen onBack={() => setScreen("main_menu")} />}
+          {screen === "summon" && (
+            <SummonScreen
+              onBack={() => setScreen("main_menu")}
+              onEnterEncounter={() => setScreen("encounter")}
+            />
+          )}
+          {screen === "encounter" && (
+            <CaptureEncounterScreen onBack={() => setScreen("summon")} />
+          )}
+          {screen === "inventory" && (
+            <InventoryScreen
+              onBack={() => setScreen("main_menu")}
+              onOpenBoosters={() => setScreen("boosters")}
+            />
+          )}
           {screen === "leaderboard" && (
             <LeaderboardScreen
               onBack={() => setScreen("main_menu")}
               onOpenAuth={() => setShowAuthModal(true)}
             />
           )}
-          {screen === "settings" && <SettingsScreen onBack={() => setScreen("main_menu")} />}
+          {screen === "settings" && (
+            <SettingsScreen
+              onBack={() => setScreen("main_menu")}
+              onReplayIntro={startReplayIntro}
+              onToggleFullscreen={(enter) =>
+                enter ? requestGameFullscreen(document.documentElement) : exitGameFullscreen()
+              }
+            />
+          )}
 
           {showAuthModal && (
             <AuthModal

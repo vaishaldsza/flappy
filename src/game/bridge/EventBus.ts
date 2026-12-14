@@ -1,6 +1,6 @@
 import { AbilitySnapshot } from "../abilities/AbilityController";
 import { BossStateSnapshot } from "../boss/BossController";
-import { GameModeId, GameState, PowerUpType } from "../config";
+import { ClassicDifficulty, GameModeId, GameState, PowerUpType } from "../config";
 
 export interface ActivePowerUpHudItem {
   type: PowerUpType;
@@ -20,6 +20,7 @@ export interface StartGamePayload {
   pokemonId: string;
   worldId: string;
   mode: GameModeId;
+  classicDifficulty?: ClassicDifficulty;
   challengeIndex?: number;
   isEvolved?: boolean;
 }

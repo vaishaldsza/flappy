@@ -8,6 +8,7 @@ import { BossController } from "../boss/BossController";
 import { ActivePowerUpHudItem, EventBus } from "../bridge/EventBus";
 import {
   CHALLENGES,
+  ClassicDifficulty,
   CONFIG,
   GameModeConfig,
   GameModeId,
@@ -85,6 +86,7 @@ export class GameScene extends Phaser.Scene {
 
   private gameState: GameState = "mode_select";
   private selectedModeId: GameModeId = "classic";
+  private classicDifficulty: ClassicDifficulty = "intermediate";
   private mode: GameModeConfig = MODES.classic;
   private challengeIndex = 0;
   private runCounter = 0;
@@ -125,6 +127,23 @@ export class GameScene extends Phaser.Scene {
     super("GameScene");
   }
 
+  private getViewWidth(): number {
+    return this.scale?.width > 0 ? this.scale.width : CONFIG.CANVAS.LOGICAL_WIDTH;
+  }
+
+  private handleViewportResize(): void {
+    const w = this.getViewWidth();
+    if (this.scoreText) {
+      this.scoreText.setX(w / 2);
+    }
+    this.stars = Array.from({ length: Math.max(36, Math.round(w / 11)) }, (_, i) => ({
+      x: (i * 73 + 19) % w,
+      y: (i * 41 + 11) % (PLAYABLE_HEIGHT * 0.65),
+      r: i % 3 === 0 ? 2 : 1.2,
+      phase: i * 0.7,
+    }));
+  }
+
   create(): void {
     this.bgGraphics = this.add.graphics().setDepth(0);
     this.hazardGraphics = this.add.graphics().setDepth(12);
@@ -132,7 +151,7 @@ export class GameScene extends Phaser.Scene {
     this.groundGraphics = this.add.graphics().setDepth(18);
 
     this.scoreText = this.add
-      .text(CONFIG.CANVAS.LOGICAL_WIDTH / 2, 62, "0", {
+      .text(this.getViewWidth() / 2, 62, "0", {
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         fontSize: "42px",
         fontStyle: "bold",
@@ -193,6 +212,10 @@ export class GameScene extends Phaser.Scene {
       r: i % 3 === 0 ? 2 : 1.2,
       phase: i * 0.7,
     }));
+
+    const onScaleResize = (): void => this.handleViewportResize();
+    this.scale.on(Phaser.Scale.Events.RESIZE, onScaleResize);
+    this.unsubscribers.push(() => this.scale.off(Phaser.Scale.Events.RESIZE, onScaleResize));
 
     this.applyWorld("sky");
     this.setupInputs();
@@ -308,14 +331,18 @@ export class GameScene extends Phaser.Scene {
 
   private setupBridge(): void {
     this.unsubscribers.push(
-      EventBus.on("startGame", ({ mode, pokemonId, worldId, challengeIndex, isEvolved }) => {
-        this.selectedModeId = mode;
-        this.mode = MODES[mode];
-        this.challengeIndex = clamp(challengeIndex ?? 0, 0, CHALLENGES.length - 1);
-        this.applyWorld(worldId);
-        this.applySelectedPokemon(pokemonId, Boolean(isEvolved));
-        this.enterReadyState();
-      }),
+      EventBus.on(
+        "startGame",
+        ({ mode, pokemonId, worldId, classicDifficulty, challengeIndex, isEvolved }) => {
+          this.selectedModeId = mode;
+          this.classicDifficulty = classicDifficulty ?? "intermediate";
+          this.mode = MODES[mode];
+          this.challengeIndex = clamp(challengeIndex ?? 0, 0, CHALLENGES.length - 1);
+          this.applyWorld(worldId);
+          this.applySelectedPokemon(pokemonId, Boolean(isEvolved));
+          this.enterReadyState();
+        }
+      ),
       EventBus.on("trigger-ability", () => {
         if (this.gameState === "playing") {
           this.triggerAbility();
@@ -468,7 +495,9 @@ export class GameScene extends Phaser.Scene {
     if (this.gameState === "ready") {
       this.setGameState("playing");
       this.scoreText.setVisible(true);
-      this.spawnTimer = computeDifficulty(this.mode, this.score, this.wave).spawnInterval * 0.55;
+      this.spawnTimer =
+        computeDifficulty(this.mode, this.score, this.wave, this.classicDifficulty).spawnInterval *
+        0.55;
       if (this.mode.waveSize) {
         EventBus.emit("banner-show", { text: `Wave ${this.wave}`, durationMs: 1600 });
       }
@@ -643,7 +672,12 @@ export class GameScene extends Phaser.Scene {
     this.elapsedTime += dt;
     const powerUpSlow = this.bird.slowMoTimer > 0 ? CONFIG.POWERUPS.SLOWMO_FACTOR : 1;
     const speedScale = Math.min(powerUpSlow, this.abilitySpeedMultiplier);
-    const { speed, spawnInterval } = computeDifficulty(this.mode, this.score, this.wave);
+    const { speed, spawnInterval } = computeDifficulty(
+      this.mode,
+      this.score,
+      this.wave,
+      this.classicDifficulty
+    );
 
     if (
       this.gameState === "mode_select" ||
@@ -652,12 +686,12 @@ export class GameScene extends Phaser.Scene {
     ) {
       for (const c of this.clouds) {
         c.x -= c.speed * speedScale * dt;
-        if (c.x < -80) c.x = CONFIG.CANVAS.LOGICAL_WIDTH + 80;
+        if (c.x < -80) c.x = this.getViewWidth() + 80;
       }
       for (const ap of this.ambientParticles) {
         ap.x += ap.speedX * speedScale * dt;
         ap.y += ap.speedY * speedScale * dt;
-        if (ap.x < -10) ap.x = CONFIG.CANVAS.LOGICAL_WIDTH + 10;
+        if (ap.x < -10) ap.x = this.getViewWidth() + 10;
         if (ap.y > PLAYABLE_HEIGHT + 10) ap.y = -10;
         if (ap.y < -10) ap.y = PLAYABLE_HEIGHT + 10;
       }
@@ -960,9 +994,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private spawnObstacle(): void {
-    const { gap } = computeDifficulty(this.mode, this.score, this.wave);
+    const { gap } = computeDifficulty(
+      this.mode,
+      this.score,
+      this.wave,
+      this.classicDifficulty
+    );
     const type = this.pickObstacleType();
-    const spawnX = CONFIG.CANVAS.LOGICAL_WIDTH + 30;
+    const spawnX = this.getViewWidth() + 30;
     const minCenter = CONFIG.OBSTACLES.MIN_MARGIN + gap / 2;
     const maxCenter = PLAYABLE_HEIGHT - CONFIG.OBSTACLES.MIN_MARGIN - gap / 2;
     const gapCenterY = minCenter + Math.random() * (maxCenter - minCenter);
@@ -1147,7 +1186,7 @@ export class GameScene extends Phaser.Scene {
   private renderScene(): void {
     const sky = this.getSkyState();
     const bg = this.bgGraphics;
-    const w = CONFIG.CANVAS.LOGICAL_WIDTH;
+    const w = this.getViewWidth();
     bg.clear();
 
     bg.fillGradientStyle(sky.top, sky.top, sky.mid, sky.mid, 1);
@@ -1209,7 +1248,7 @@ export class GameScene extends Phaser.Scene {
   private drawGround(nightFactor: number): void {
     const g = this.groundGraphics;
     const y = PLAYABLE_HEIGHT;
-    const w = CONFIG.CANVAS.LOGICAL_WIDTH;
+    const w = this.getViewWidth();
     const h = CONFIG.CANVAS.GROUND_HEIGHT;
     const wp = this.world.palette;
 

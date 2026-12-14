@@ -73,7 +73,7 @@ describe("Phase 3: StorageAdapter", () => {
       coins: 750,
       pokeBalls: 3,
       ownedPokemonIds: ["pikachu", "dragonite"],
-      settings: { muted: true, sfxVolume: 0.5, screenShake: true },
+      settings: { ...initial.settings, muted: true, sfxVolume: 0.5, screenShake: true },
     };
     adapter.save(modified);
 

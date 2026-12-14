@@ -3,6 +3,7 @@ import { getPokemonById, Pokemon } from "../../data/pokemon";
 import { AbilityBirdHandle } from "../abilities/Ability";
 import { CONFIG, PLAYABLE_HEIGHT, PowerUpType } from "../config";
 import { HazardBirdTarget } from "../hazards/Hazard";
+import { ensurePokemonTextureAndAnim } from "../scenes/PreloadScene";
 import { clamp } from "../utils/math";
 
 export interface BirdInputState {
@@ -97,14 +98,11 @@ export class Bird implements AbilityBirdHandle, HazardBirdTarget {
   private applyPokemon(p: Pokemon): void {
     this.pokemon = p;
     this.radius = Math.max(8, p.frameSize * 0.24 * p.stats.hitboxScale);
-    const evolvedKey = `pokemon-${p.id}-evolved`;
-    const baseKey = `pokemon-${p.id}`;
-    const key =
-      this.isEvolved && this.sprite.scene.textures.exists(evolvedKey) ? evolvedKey : baseKey;
-    const animKey =
-      this.isEvolved && this.sprite.scene.anims.exists(`poke-fly-${p.id}-evolved`)
-        ? `poke-fly-${p.id}-evolved`
-        : `poke-fly-${p.id}`;
+    const { key, animKey } = ensurePokemonTextureAndAnim(
+      this.sprite.scene,
+      p,
+      this.isEvolved
+    );
     if (this.sprite.scene.textures.exists(key)) {
       this.sprite.setTexture(key);
     }

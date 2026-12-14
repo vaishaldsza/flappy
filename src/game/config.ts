@@ -8,6 +8,48 @@ export type GameModeId =
   | "challenge"
   | "endless";
 
+export type ClassicDifficulty = "easy" | "intermediate" | "hard";
+
+export interface ClassicDifficultyConfig {
+  id: ClassicDifficulty;
+  label: string;
+  icon: string;
+  desc: string;
+  speedMultiplier: number;
+  gapMultiplier: number;
+  spawnIntervalMultiplier: number;
+}
+
+export const CLASSIC_DIFFICULTIES: Record<ClassicDifficulty, ClassicDifficultyConfig> = {
+  easy: {
+    id: "easy",
+    label: "Easy",
+    icon: "🌱",
+    desc: "Gentle speed & wider gaps",
+    speedMultiplier: 0.82,
+    gapMultiplier: 1.2,
+    spawnIntervalMultiplier: 1.15,
+  },
+  intermediate: {
+    id: "intermediate",
+    label: "Intermediate",
+    icon: "⚡",
+    desc: "Balanced original rules",
+    speedMultiplier: 1.0,
+    gapMultiplier: 1.0,
+    spawnIntervalMultiplier: 1.0,
+  },
+  hard: {
+    id: "hard",
+    label: "Hard",
+    icon: "🔥",
+    desc: "Faster pipes & tighter gaps",
+    speedMultiplier: 1.28,
+    gapMultiplier: 0.85,
+    spawnIntervalMultiplier: 0.88,
+  },
+};
+
 export type GameState = "mode_select" | "ready" | "playing" | "paused" | "game_over";
 
 export type PowerUpType = "shield" | "magnet" | "slowmo" | "superwings";

@@ -5,7 +5,9 @@ import {
   LocalStorageAdapter,
   PlayerSaveData,
   PokemonMissionStats,
+  StarterPokemonId,
   StorageAdapter,
+  TrainerAvatar,
 } from "./StorageAdapter";
 
 export type SyncStatus = "synced" | "pending" | "offline";
@@ -84,7 +86,13 @@ export class SupabaseStorageAdapter implements StorageAdapter {
 
     const [profRes, currRes, pokeRes, progRes, worldRes, missRes, dailyRes, setRes, scoreRes] =
       await Promise.all([
-        this.client.from("profiles").select("display_name").eq("id", this.userId).maybeSingle(),
+        this.client
+          .from("profiles")
+          .select(
+            "display_name, avatar, starter_pokemon_id, intro_completed, intro_replay_count, story_progress, created_at"
+          )
+          .eq("id", this.userId)
+          .maybeSingle(),
         this.client
           .from("currencies")
           .select("coins, poke_balls")
@@ -133,8 +141,16 @@ export class SupabaseStorageAdapter implements StorageAdapter {
       throw new Error(errors[0]!.message);
     }
 
+    const rawStarter = profRes.data?.starter_pokemon_id;
+    const starterPokemonId: StarterPokemonId | null =
+      rawStarter === "pikachu" || rawStarter === "pidgey" || rawStarter === "rowlet"
+        ? rawStarter
+        : null;
+
     const ownedPokemonIds = (pokeRes.data ?? []).map((r) => String(r.pokemon_id));
-    if (!ownedPokemonIds.includes("pikachu")) ownedPokemonIds.unshift("pikachu");
+    if (ownedPokemonIds.length === 0) {
+      ownedPokemonIds.push(starterPokemonId ?? "pikachu");
+    }
 
     const evolvedPokemonIds = (pokeRes.data ?? [])
       .filter((r) => Boolean(r.evolved))
@@ -168,6 +184,14 @@ export class SupabaseStorageAdapter implements StorageAdapter {
       if (row.claimed) claimedIds.push(mid);
     }
 
+    const rawAvatar = profRes.data?.avatar;
+    const avatar: TrainerAvatar | null =
+      rawAvatar === "boy" || rawAvatar === "girl" ? rawAvatar : null;
+    const introCompleted = Boolean(profRes.data?.intro_completed ?? false);
+    const introReplayCount = Number(profRes.data?.intro_replay_count ?? 0);
+    const storyProgress = Number(profRes.data?.story_progress ?? (introCompleted ? 1 : 0));
+    const createdAt = profRes.data?.created_at ? String(profRes.data.created_at) : null;
+
     this.setStatus("synced");
 
     return {
@@ -175,13 +199,30 @@ export class SupabaseStorageAdapter implements StorageAdapter {
       profile: {
         id: this.userId,
         name: String(profRes.data?.display_name ?? "Trainer"),
+        avatar,
+        starterPokemonId,
+        introCompleted,
+        introReplayCount,
+        createdAt,
+        storyProgress,
       },
+      trainerIntro: {
+        avatar,
+        starterPokemonId,
+        introCompleted,
+        introReplayCount,
+        createdAt,
+        storyProgress,
+      },
+      classicDifficulty: defaults.classicDifficulty,
       coins: Number(currRes.data?.coins ?? 0),
       pokeBalls: Number(currRes.data?.poke_balls ?? 0),
       ownedPokemonIds,
       evolvedPokemonIds,
       unlockedWorldIds,
-      selectedPokemonId: defaults.selectedPokemonId,
+      selectedPokemonId: ownedPokemonIds.includes(starterPokemonId ?? "")
+        ? (starterPokemonId ?? defaults.selectedPokemonId)
+        : (ownedPokemonIds[0] ?? defaults.selectedPokemonId),
       selectedMode: defaults.selectedMode,
       selectedWorldId: defaults.selectedWorldId,
       bestScores,
@@ -196,10 +237,14 @@ export class SupabaseStorageAdapter implements StorageAdapter {
           ? String(dailyRes.data.last_claim_date)
           : defaults.dailyMissions.lastActiveDate,
       },
+      economy: defaults.economy,
+      gacha: defaults.gacha,
       settings: {
         muted: Boolean(setRes.data?.muted ?? false),
         sfxVolume: Number(setRes.data?.sfx_volume ?? 1),
         screenShake: defaults.settings.screenShake,
+        language: defaults.settings.language,
+        display: defaults.settings.display,
       },
     };
   }
@@ -239,6 +284,11 @@ export class SupabaseStorageAdapter implements StorageAdapter {
       this.client.from("profiles").upsert({
         id: this.userId,
         display_name: data.profile.name.slice(0, 20) || "Trainer",
+        avatar: data.trainerIntro.avatar,
+        starter_pokemon_id: data.trainerIntro.starterPokemonId,
+        intro_completed: data.trainerIntro.introCompleted,
+        intro_replay_count: data.trainerIntro.introReplayCount,
+        story_progress: data.trainerIntro.storyProgress,
       }),
       this.client.from("currencies").upsert({
         user_id: this.userId,

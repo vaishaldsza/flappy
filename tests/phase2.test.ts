@@ -82,7 +82,7 @@ describe("Phase 2: Data Validation & AbilityRegistry", () => {
       expect(p.frames).toBeGreaterThan(0);
       expect(p.frameSize).toBeGreaterThan(0);
     }
-    expect(POKEMON_ROSTER.length).toBe(6);
+    expect(POKEMON_ROSTER.length).toBeGreaterThanOrEqual(14);
   });
 
   it("throws a clear error when creating an unknown ability id", () => {
